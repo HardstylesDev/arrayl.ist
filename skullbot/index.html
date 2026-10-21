@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>skull.bot — a hostile takeover · arrayl.ist</title>
+<meta name="description" content="A tiny robot in a huge demon skull clocks in at Synergy Corp. Chainsaw the open-plan office, shoot your way past security, and fire the CEO.">
+<meta name="theme-color" content="#1b0d36">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><path d=%22M30 30 C20 10 22 4 34 2 C30 12 32 20 40 26Z M70 30 C80 10 78 4 66 2 C70 12 68 20 60 26Z%22 fill=%22%237a2030%22 stroke=%22%232a1450%22 stroke-width=%224%22/><path d=%22M18 50 C14 14 86 14 82 50 L76 72 L24 72Z%22 fill=%22%23f4ecd8%22 stroke=%22%232a1450%22 stroke-width=%225%22/><path d=%22M30 42 L46 38 L44 54 L32 54Z M70 42 L54 38 L56 54 L68 54Z%22 fill=%22%230d0810%22/><circle cx=%2239%22 cy=%2247%22 r=%224%22 fill=%22%23ff4040%22/><circle cx=%2261%22 cy=%2247%22 r=%224%22 fill=%22%23ff4040%22/><rect x=%2230%22 y=%2268%22 width=%2240%22 height=%2214%22 rx=%224%22 fill=%22%23e8dcc0%22 stroke=%22%232a1450%22 stroke-width=%224%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/skullbot.css">
+<script>
+// Opened from a home-screen shortcut: older installs of arrayl.ist were locked to portrait. These pages work sideways too, so allow any rotation.
+(function () { function free() { try { if (matchMedia("(display-mode: standalone)").matches && screen.orientation && screen.orientation.lock) screen.orientation.lock("any").catch(function () {}); } catch (e) { /* not supported */ } }
+  free(); addEventListener("pointerdown", free, { once: true }); })();
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<section class="screen on" id="title">
+  <a class="homechip" href="../" title="Back to arrayl.ist"><span>←</span> arrayl<i class="dot"></i>ist</a>
+  <h1 class="logo" aria-label="skull bot"><span>skull</span><i class="dot"></i><span>bot</span></h1>
+  <p class="tag">Clock in. Chainsaw the open plan. Fire the CEO.</p>
+  <button class="btn mint big" id="btnPlay">Clock in ▶</button>
+  <div class="keys">
+    <div><kbd>←</kbd><kbd>→</kbd> walk</div><div><kbd>Space</kbd> chainsaw / shoot</div><div><kbd>↓</kbd> duck behind a desk</div><div><kbd>P</kbd> pause</div>
+  </div>
+  <div class="row"><button class="round sndbtn" aria-label="Toggle sound">🔊</button><button class="round musbtn" aria-label="Toggle music">🎵</button></div>
+  <p class="best" id="bestNote"></p>
+</section>
+
+<div id="hud">
+  <button class="round" id="btnPause" aria-label="Pause">⏸</button>
+  <div class="chip" id="hudFloor"></div>
+  <div class="chip hp" id="hudHp"></div>
+  <div class="spacer"></div>
+  <div class="chip" id="hudKills"></div>
+  <div class="chip money" id="hudDamage"></div>
+</div>
+<div id="bossbar"><b>CEO</b><div class="bar"><i></i></div></div>
+
+<section class="screen dim" id="pause"><div class="card">
+  <h2>Coffee break</h2>
+  <div class="row"><button class="btn mint" id="btnResume">Back to work</button><button class="btn" id="btnQuit">Title</button></div>
+  <div class="row"><button class="round sndbtn" aria-label="Toggle sound">🔊</button><button class="round musbtn" aria-label="Toggle music">🎵</button></div>
+</div></section>
+
+<section class="screen dim" id="card"><div class="card">
+  <h2 id="cardTitle"></h2><div id="cardBody"></div><div class="row" id="cardBtns"></div>
+</div></section>
+
+<div id="rotate">↻ Turn your phone sideways for a bigger office</div>
+<!-- shown on touch screens -->
+<div id="touch" aria-hidden="true">
+  <div class="tl"><button data-k="l">◀</button><button data-k="r">▶</button></div>
+  <div class="tr"><button data-k="down">▼</button><button data-k="act" class="act">⚡</button></div>
+</div>
+
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

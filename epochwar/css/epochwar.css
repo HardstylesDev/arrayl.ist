@@ -1,0 +1,80 @@
+*{box-sizing:border-box}
+:root{--ink:#2a1450;--pink:#ff5fa2;--yellow:#ffd23f;--mint:#2ee6a6;--sky:#3ec1ff;--cream:#fff8e8;--red:#ff5f6f}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1450;color:var(--ink);font-family:'Fredoka',ui-rounded,system-ui,sans-serif;font-weight:500;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{font:inherit;color:inherit}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.btn{border:4px solid var(--ink);border-radius:16px;background:var(--yellow);padding:7px 16px;font:400 19px 'Lilita One',sans-serif;box-shadow:0 5px 0 var(--ink);cursor:pointer;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:transform .08s,box-shadow .08s;position:relative}
+.btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 7px 0 var(--ink)}.btn:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.mint{background:var(--mint)}
+.round{width:44px;height:44px;border-radius:50%;border:4px solid var(--ink);background:var(--yellow);box-shadow:0 4px 0 var(--ink);font:400 17px 'Lilita One';cursor:pointer;display:inline-grid;place-items:center;padding:0;flex:none}
+.round:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.card{background:var(--cream);border:5px solid var(--ink);border-radius:26px;box-shadow:0 9px 0 var(--ink);padding:20px 24px 22px;text-align:center;width:min(94vw,520px);animation:pop .3s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.card h2{margin:0 0 8px;font:400 34px/1.05 'Lilita One',sans-serif}.card p{margin:6px 0;font-size:17px}
+.bigstat{font:400 50px/1 'Lilita One';color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink);margin:6px 0}
+.record{display:inline-block;background:var(--pink);color:#fff;border:3px solid var(--ink);border-radius:999px;padding:2px 14px;font:400 18px 'Lilita One';transform:rotate(-3deg)}
+kbd{display:inline-block;min-width:22px;padding:0 6px;margin:0 1px;border:3px solid var(--ink);border-bottom-width:5px;border-radius:7px;background:#fff;font:800 12px 'JetBrains Mono',monospace}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.screen{position:fixed;inset:0;display:none;z-index:30;align-items:center;justify-content:center}
+.screen.on{display:flex}.screen.dim{background:rgba(42,20,80,.6);z-index:40}
+/* title */
+#title{flex-direction:column;gap:12px;text-align:center;padding:16px;overflow:auto;background:linear-gradient(180deg,rgba(42,20,80,.65),rgba(42,20,80,.2) 70%)}
+.logo{margin:0;display:flex;align-items:center;font:400 clamp(54px,12vw,124px)/1 'Lilita One',sans-serif;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .07em 0 var(--ink);transform:rotate(-2.5deg)}
+.logo span:last-child{color:var(--red)}
+.dot{display:inline-block;width:.3em;height:.3em;border-radius:50%;background:var(--yellow);border:.07em solid var(--ink);margin:.34em .1em 0;animation:hop 1.4s ease-in-out infinite}
+@keyframes hop{0%,100%{transform:translateY(0)}45%{transform:translateY(-.5em)}}
+.tag{margin:0;font:600 clamp(16px,3vw,23px)/1.2 'Fredoka';color:#fff;text-shadow:0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink)}
+.diffs{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.diff{display:flex;flex-direction:column;align-items:center;gap:2px;border:4px solid var(--ink);border-radius:20px;background:var(--cream);box-shadow:0 6px 0 var(--ink);padding:10px 18px;cursor:pointer;min-width:150px;transition:transform .1s}
+.diff:hover{transform:translateY(-3px) rotate(-1deg)}
+.diff b{font:400 24px 'Lilita One'}.diff small{font-size:13px;font-weight:600;color:#6b4a9e}.diff em{font-style:normal;font:800 12px 'JetBrains Mono',monospace;color:#0b8a5f;min-height:1em}
+.diff.normal{background:#d9fff0}.diff.harder{background:#fff1b8}.diff.impossible{background:#ffd0dc}
+.howto{max-width:620px;background:rgba(255,248,232,.95);border:4px solid var(--ink);border-radius:18px;padding:6px 16px;text-align:left;font-size:15px}
+.howto summary{font:400 18px 'Lilita One';cursor:pointer}.howto .keys{text-align:center}
+.homechip{position:absolute;left:14px;top:12px;display:flex;align-items:center;background:var(--cream);color:var(--ink);text-decoration:none;border:4px solid var(--ink);border-radius:999px;padding:4px 14px;font:400 18px 'Lilita One',sans-serif;box-shadow:0 4px 0 var(--ink)}
+.homechip span{margin-right:6px}.homechip .dot{width:.28em;height:.28em;border-width:.09em;margin:.3em .05em 0;animation-duration:1.8s}
+/* top bar */
+#top{position:fixed;left:0;right:0;top:0;z-index:10;display:none;align-items:center;gap:8px;padding:8px 10px;flex-wrap:wrap;pointer-events:none}
+#top.on{display:flex}#top>*{pointer-events:auto}#top .spacer{flex:1}
+.chip{display:flex;align-items:center;gap:8px;background:rgba(255,248,232,.96);border:4px solid var(--ink);border-radius:999px;padding:3px 14px;font:400 18px 'Lilita One';box-shadow:0 4px 0 var(--ink);white-space:nowrap}
+.chip.xp .bar{width:120px;height:13px;border:3px solid var(--ink);border-radius:999px;background:#e8e0f5;overflow:hidden}
+.chip.xp .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#a06bff,#ff5fa2);transition:width .3s}
+.chip.xp small{font:800 11px 'JetBrains Mono',monospace;color:#6b4a9e}
+.btn.evolve{background:#e8e0f5}.btn.evolve.ready{background:var(--mint);animation:glow 1s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 5px 0 var(--ink),0 0 0 6px rgba(46,230,166,.45)}}
+.btn.special{overflow:hidden;background:#ffd0dc}
+.btn.special i{position:absolute;left:0;bottom:0;top:0;background:rgba(42,20,80,.35);pointer-events:none}
+/* bottom bar */
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:none;gap:10px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:var(--cream);border-top:5px solid var(--ink);overflow-x:auto;align-items:stretch}
+#bar.on{display:flex}
+.group{display:flex;gap:6px;align-items:stretch;padding-right:10px;border-right:3px dashed #c9b8e8;flex:none}
+.group:last-child{border-right:none}
+.ubtn{position:relative;display:flex;flex-direction:column;align-items:center;gap:0;border:3px solid var(--ink);border-radius:14px;background:#fff;padding:3px 6px 4px;cursor:pointer;min-width:74px;box-shadow:0 3px 0 var(--ink);line-height:1.05}
+.ubtn canvas{width:56px;height:44px}
+.ubtn b{font:400 13px 'Lilita One';white-space:nowrap}.ubtn small{font:800 11px 'JetBrains Mono',monospace;color:#6b4a9e}
+.ubtn:hover:not(:disabled){background:#fff3c4}.ubtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.ubtn:disabled{opacity:.42;cursor:not-allowed}
+.ubtn.on{background:var(--yellow)}.ubtn.sell.on{background:var(--red);color:#fff}
+.ubtn .key{position:absolute;left:4px;top:2px;font:800 10px 'JetBrains Mono',monospace;color:#9a8ab8}
+.ubtn.slot b{font-size:12px}.ubtn .big{font-size:24px;line-height:44px}
+.queue{flex-direction:column;justify-content:center;gap:2px}.queue small{font:800 10px 'JetBrains Mono',monospace;color:#9a8ab8}
+#queue{display:flex;gap:4px}
+#queue span{position:relative;width:30px;height:30px;border:3px solid var(--ink);border-radius:9px;background:#f3eefc;overflow:hidden;font:400 13px 'Lilita One';display:grid;place-items:center}
+#queue span i{position:absolute;left:0;bottom:0;height:5px;background:var(--mint)}
+#hint{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:12;background:var(--ink);color:#fff;border-radius:12px;padding:5px 14px;font:400 17px 'Lilita One';display:none;pointer-events:none;text-align:center}
+#hint.on{display:block}
+@media (max-width:760px){.chip{font-size:15px;padding:2px 10px}.chip.xp .bar{width:70px}.btn{font-size:15px;padding:5px 10px}#specialName{display:none}.ubtn{min-width:62px}.ubtn canvas{width:46px;height:36px}}
+@media (max-width:920px){.chip.xp small{display:none}.chip.xp .bar{width:80px}#top{gap:6px;padding:6px 8px}.round{width:38px;height:38px;font-size:15px}.chip{font-size:15px;padding:2px 10px}.btn{font-size:15px;padding:4px 10px}#specialName{display:none}}
+#rotate{position:fixed;left:50%;top:42%;transform:translateX(-50%);z-index:11;display:none;background:var(--yellow);border:4px solid var(--ink);border-radius:18px;padding:8px 16px;font:400 18px 'Lilita One';box-shadow:0 4px 0 var(--ink);text-align:center;pointer-events:none;width:max-content;max-width:86vw}
+@media (orientation:portrait) and (max-width:700px){#bar.on~#rotate{display:block}}
+@media (max-height:480px){#bar{padding:5px 8px 6px;gap:6px}.ubtn{min-width:54px;padding:2px 4px}.ubtn canvas{width:38px;height:28px}.ubtn b{font-size:10px}.ubtn small{font-size:9px}.ubtn .big{font-size:18px;line-height:28px}#queue span{width:24px;height:24px}}
+
+.ubtn .cd{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(42,20,80,.35);border-radius:0 0 11px 11px;pointer-events:none}
+.btn.hold{background:#d9fff0}.btn.hold.hold{background:#ffd0dc}
+#btnSpeed.fast{background:var(--mint);animation:glow 1s ease-in-out infinite}
+
+/* nothing on arrayl.ist is selectable or draggable (text boxes still are, so typing works) */
+*,*::before,*::after{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
+img,svg,canvas,a{-webkit-user-drag:none}

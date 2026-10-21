@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>stack.smash — fling commits, squash bugs · arrayl.ist</title>
+<meta name="description" content="A physics slingshot game. Fling commits at wobbly fortresses and squash every bug. 36 levels on a winding road.">
+<meta name="theme-color" content="#2a1450">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2252%22 r=%2238%22 fill=%22%23ff5fa2%22 stroke=%22%232a1450%22 stroke-width=%228%22/><circle cx=%2236%22 cy=%2242%22 r=%2210%22 fill=%22%23fff%22 stroke=%22%232a1450%22 stroke-width=%224%22/><circle cx=%2264%22 cy=%2242%22 r=%2210%22 fill=%22%23fff%22 stroke=%22%232a1450%22 stroke-width=%224%22/><circle cx=%2239%22 cy=%2244%22 r=%225%22 fill=%22%232a1450%22/><circle cx=%2267%22 cy=%2244%22 r=%225%22 fill=%22%232a1450%22/><path d=%22M34 64 Q50 78 66 64%22 fill=%22none%22 stroke=%22%232a1450%22 stroke-width=%228%22 stroke-linecap=%22round%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/stacksmash.css">
+<script>
+// Opened from a home-screen shortcut: older installs of arrayl.ist were locked to portrait. These pages work sideways too, so allow any rotation.
+(function () { function free() { try { if (matchMedia("(display-mode: standalone)").matches && screen.orientation && screen.orientation.lock) screen.orientation.lock("any").catch(function () {}); } catch (e) { /* not supported */ } }
+  free(); addEventListener("pointerdown", free, { once: true }); })();
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hudL">
+    <button class="round" id="btnPause" aria-label="Pause">⏸</button>
+    <button class="round" id="btnRestart" aria-label="Restart level">↻</button>
+    <button class="round" id="btnZoom" aria-label="Zoom out to see the whole level">🔍</button>
+  </div>
+  <div class="hudC"><div id="hudLevel"></div><div id="hudScore">0</div></div>
+  <div class="hudR"><div class="pill" id="hudBugs">🐛 0</div><div class="pill"><span id="hudCubes"></span></div></div>
+</div>
+<div id="hint"></div>
+
+<section class="screen on" id="title">
+  <div class="floaters" aria-hidden="true">
+    <i style="left:8%;top:14%;background:#ff5fa2;animation-delay:-1s"></i><i style="left:84%;top:18%;background:#ffd23f;animation-delay:-3s"></i>
+    <i style="left:16%;top:66%;background:#3ec1ff;animation-delay:-2s"></i><i style="left:78%;top:62%;background:#2ee6a6;animation-delay:-4s"></i>
+  </div>
+  <a class="homechip" href="../" title="Back to arrayl.ist"><span>←</span> arrayl<i class="dot"></i>ist</a>
+  <h1 class="logo" aria-label="stack smash"><span>stack</span><i class="dot"></i><span>smash</span></h1>
+  <p class="tag">Fling commits. Squash bugs. Ship it.</p>
+  <div class="roster" id="roster" aria-label="The six projectiles"></div>
+  <div class="rostercap mono" id="rosterCap"></div>
+  <div class="titleRow"><button class="btn mint big" id="btnPlay">Play</button></div>
+  <div class="titleRow"><button class="btn sky" id="btnMyLevels">🛠 Level editor</button></div>
+  <div class="titleRow"><button class="round sndbtn" aria-label="Toggle sound">🔊</button><button class="btn" id="btnReset" style="font-size:16px;padding:6px 14px">Reset progress</button></div>
+  <div class="titleStars" id="titleStars"></div>
+</section>
+
+<section class="screen" id="map">
+  <div class="maphead"><button class="round" id="btnMapBack" aria-label="Back to title" onclick="document.getElementById('map').classList.remove('on');document.getElementById('title').classList.add('on')">⬅</button><h2>Pick a level</h2><div class="stars"><span id="mapStars">0</span> ★</div></div>
+  <div id="mapScroll"><svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="World map"></svg></div>
+</section>
+
+<section class="screen" id="intro"><div class="modal card">
+  <h2 id="introTitle"></h2><p id="introGoal"></p><div class="roster small" id="introCubes"></div>
+  <div class="starlist" id="introStars"></div><p id="introBest"></p>
+  <div class="row"><button class="btn" id="btnIntroBack">Back</button><button class="btn sky" id="btnIntroExtra" style="display:none"></button><button class="btn mint" id="btnIntroPlay">Play!</button></div>
+</div></section>
+
+<section class="screen" id="pause"><div class="modal card">
+  <h2>Paused</h2>
+  <div class="row"><button class="btn mint" id="btnResume">Resume</button><button class="btn sky" id="btnRestart2">Restart</button></div>
+  <div class="row"><button class="round sndbtn" id="btnSnd" aria-label="Toggle sound">🔊</button><button class="btn" id="btnQuit">Level map</button><a class="btn" href="../" style="text-decoration:none">arrayl.ist</a></div>
+</div></section>
+
+<section class="screen" id="end"><div class="modal card">
+  <div id="endRecord">New record!</div>
+  <h2 id="endTitle"></h2><p id="endSub"></p>
+  <div id="endStars"></div><div id="endScore">0</div><div id="endBreak"></div>
+  <div class="row"><button class="btn" id="btnMap">Map</button><button class="btn sky" id="btnRetry">Retry</button><button class="btn mint" id="btnNext">Next ▶</button></div>
+</div></section>
+
+<!-- ---------- my levels + level editor (js/editor.js) ---------- -->
+<section class="screen" id="mylevels">
+  <div class="maphead"><button class="round" id="btnMyBack" aria-label="Back to title">⬅</button><h2>My levels</h2><div class="stars"></div></div>
+  <div id="myScroll">
+    <div class="mytools"><button class="btn mint" id="btnNewLevel">+ New level</button><button class="btn" id="btnOpenLink">Open a shared link</button><button class="btn" id="btnExportAll">Export all as a world</button></div>
+    <div id="myList"></div>
+  </div>
+</section>
+
+<section class="screen" id="editor">
+  <div class="edtop">
+    <button class="round" id="edBack" aria-label="Back to my levels">⬅</button>
+    <input id="edName" maxlength="40" placeholder="Level name" aria-label="Level name">
+    <button class="round" id="edUndo" aria-label="Undo">↶</button><button class="round" id="edRedo" aria-label="Redo">↷</button>
+    <button class="round" id="edSettings" aria-label="Level settings">⚙</button>
+    <button class="btn sky" id="edShare">Share</button>
+    <button class="btn mint" id="edTest">▶ Test</button>
+  </div>
+  <div class="edstatus" id="edStatus"></div>
+  <div class="edpal" id="edPal" role="toolbar" aria-label="Pieces"></div>
+  <div class="edzoom"><button class="round" id="edZoomIn" aria-label="Zoom in">+</button><button class="round" id="edZoomOut" aria-label="Zoom out">−</button><button class="round" id="edFit" aria-label="Show the whole level">⤢</button></div>
+  <div class="edsel" id="edSel"></div>
+  <div class="edammo"><div class="edammo-title mono">ammo =</div><div class="roster small" id="edAmmo"></div><div class="edadd" id="edAdd"></div></div>
+</section>
+
+<section class="screen" id="edModal"><div class="modal card">
+  <h2 id="edModalTitle"></h2><div id="edModalBody"></div>
+  <div class="row" id="edModalBtns"></div>
+</div></section>
+
+<script src="js/vendor/planck.min.js"></script>
+<script src="js/core.js"></script>
+<!-- levels: one file per world, loaded in order. Only ever add new worlds at the end (saved progress is keyed by level number). -->
+<script src="js/levels/1-localhost-meadows.js"></script>
+<script src="js/levels/2-cloud-nine.js"></script>
+<script src="js/levels/3-legacy-canyon.js"></script>
+<script src="js/levels/4-dark-mode.js"></script>
+<script src="js/levels/5-cold-storage.js"></script>
+<script src="js/levels/6-production-fire.js"></script>
+<script src="js/game.js"></script>
+<script src="js/editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>bot.brawl — robot gladiators · arrayl.ist</title>
+<meta name="description" content="Build a robot from scrap, buy blades, hammers, guns and hacks, and fight your way up the arena to revoke R00T's permissions.">
+<meta name="theme-color" content="#2a1450">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect x=%2222%22 y=%2226%22 width=%2256%22 height=%2250%22 rx=%2212%22 fill=%22%233ec1ff%22 stroke=%22%232a1450%22 stroke-width=%227%22/><rect x=%2232%22 y=%2242%22 width=%2236%22 height=%2214%22 rx=%227%22 fill=%22%23ff5fa2%22 stroke=%22%232a1450%22 stroke-width=%225%22/><path d=%22M50 26 V12%22 stroke=%22%232a1450%22 stroke-width=%227%22/><circle cx=%2250%22 cy=%2210%22 r=%227%22 fill=%22%23ffd23f%22 stroke=%22%232a1450%22 stroke-width=%225%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/botbrawl.css">
+<script>
+// Opened from a home-screen shortcut: older installs of arrayl.ist were locked to portrait. These pages work sideways too, so allow any rotation.
+(function () { function free() { try { if (matchMedia("(display-mode: standalone)").matches && screen.orientation && screen.orientation.lock) screen.orientation.lock("any").catch(function () {}); } catch (e) { /* not supported */ } }
+  free(); addEventListener("pointerdown", free, { once: true }); })();
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- ---------- title ---------- -->
+<section class="screen on" id="title">
+  <a class="homechip" href="../" title="Back to arrayl.ist"><span>←</span> arrayl<i class="dot"></i>ist</a>
+  <h1 class="logo" aria-label="bot brawl"><span>bot</span><i class="dot"></i><span>brawl</span></h1>
+  <p class="tag">Build a robot from scrap. Win the arena. Revoke root.</p>
+  <div class="titleRow" id="titleBtns"></div>
+  <div class="titleRow"><button class="round sndbtn" aria-label="Toggle sound">🔊</button></div>
+  <p class="savenote" id="saveNote"></p>
+</section>
+
+<!-- ---------- build a bot ---------- -->
+<section class="screen" id="create">
+  <div class="panel card createPanel">
+    <div class="createLook">
+      <h2>Build your bot</h2>
+      <canvas class="portrait big" id="createPortrait" width="240" height="260"></canvas>
+      <div class="namerow"><input id="createName" maxlength="20" placeholder="Name your bot" aria-label="Bot name"><button class="round" id="createDice" aria-label="Random name">🎲</button></div>
+      <div class="pickers" id="lookPickers"></div>
+    </div>
+    <div class="createStats">
+      <h2>Specs <span class="pts" id="createPts"></span></h2>
+      <div id="createStatList" class="statlist"></div>
+      <div class="row"><button class="btn" id="createBack">Back</button><button class="btn sky" id="createRandom">🎲 Random build</button><button class="btn mint" id="createGo">Boot up ▶</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- town ---------- -->
+<section class="screen" id="town">
+  <header class="topbar" id="topbar"></header>
+  <div class="townNotice" id="townNotice"></div>
+  <button class="townPrompt" id="townPrompt"></button>
+  <div class="townTip" id="townTip"></div>
+  <nav class="townBar" id="townBar" aria-label="Walk to a building"></nav>
+</section>
+
+<!-- ---------- shops, arena, specs: one generic "page" screen ---------- -->
+<section class="screen" id="page">
+  <header class="topbar" id="topbar2"></header>
+  <div class="pagebody">
+    <div class="pagehead"><h2 id="pageTitle"></h2><p id="pageSub"></p></div>
+    <div class="pagecols">
+      <aside class="pageside" id="pageSide"></aside>
+      <div class="pagemain"><div class="tabs" id="pageTabs"></div><div id="pageList"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- fight ---------- -->
+<section class="screen" id="fight">
+  <div class="fhud">
+    <div class="fside" id="fsideL"></div>
+    <div class="fmid"><div class="crowd"><span>crowd</span><div class="bar"><i id="hypeBar"></i></div></div><div class="flog" id="flog"></div></div>
+    <div class="fside right" id="fsideR"></div>
+  </div>
+  <div class="factions" id="factions"></div>
+</section>
+
+<!-- ---------- dialogs ---------- -->
+<section class="screen dim" id="modal"><div class="modal card"><h2 id="modalTitle"></h2><div id="modalBody"></div><div class="row" id="modalBtns"></div></div></section>
+
+<div id="toast" role="status"></div>
+
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/town.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

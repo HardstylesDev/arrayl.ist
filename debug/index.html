@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>de.bug — robot tower defense · arrayl.ist</title>
+<meta name="description" content="Tower defense: 21 robots with three upgrade paths each against swarms of bugs that pop into smaller bugs. Camo, regrow, armored shells and giant hives.">
+<meta name="theme-color" content="#2a1450">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><ellipse cx=%2250%22 cy=%2255%22 rx=%2230%22 ry=%2234%22 fill=%22%23e04848%22 stroke=%22%232a1450%22 stroke-width=%227%22/><circle cx=%2250%22 cy=%2222%22 r=%2214%22 fill=%22%23a02a3a%22 stroke=%22%232a1450%22 stroke-width=%227%22/><path d=%22M50 24V88M22 44H8M78 44H92M22 66H8M78 66H92%22 stroke=%22%232a1450%22 stroke-width=%227%22 stroke-linecap=%22round%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/debug.css">
+<script>
+// Opened from a home-screen shortcut: older installs of arrayl.ist were locked to portrait. These pages work sideways too, so allow any rotation.
+(function () { function free() { try { if (matchMedia("(display-mode: standalone)").matches && screen.orientation && screen.orientation.lock) screen.orientation.lock("any").catch(function () {}); } catch (e) { /* not supported */ } }
+  free(); addEventListener("pointerdown", free, { once: true }); })();
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- ---------- title ---------- -->
+<section class="screen on" id="title">
+  <a class="homechip" href="../" title="Back to arrayl.ist"><span>←</span> arrayl<i class="dot"></i>ist</a>
+  <h1 class="logo" aria-label="de bug"><span>de</span><i class="dot"></i><span>bug</span></h1>
+  <p class="tag">21 robots. 3 upgrade paths each. A lot of bugs.</p>
+  <div id="cont"></div>
+  <div class="maps" id="maps"></div>
+  <details class="howto"><summary>How to play</summary>
+    <p>Bugs crawl along the track. Every bug you pop splits into the smaller bug inside it, until nothing is left. Each one that reaches the exit costs you lives (as many as there are layers inside it).</p>
+    <p>Buy robots from the panel and put them next to the track. Tap a robot to <b>upgrade</b> it: three paths of five upgrades each, and every upgrade shows on the robot. Robots marked 🎯 fire where <b>you</b> point them: tap <b>Set aim</b>, then tap the map. Some abilities ask you to pick a spot too. A robot can take two paths, and only one of them past tier 2. Change who it <b>targets</b>, use its <b>ability</b>, or <b>sell</b> it for 70% back.</p>
+    <p>Watch out: <b>camo</b> bugs are only seen by robots that can detect them, <b>♥ regrow</b> bugs grow back, <b>armored</b> bugs shrug off sharp things, <b>tar</b> bugs ignore explosions, <b>frost</b> bugs ignore cold, <b>static</b> bugs ignore energy and fire, and <b>hives</b> are huge. Pops and finished rounds earn cash.</p>
+    <p class="keys"><kbd>Space</kbd> start round · <kbd>F</kbd> speed 1× 2× 3× 5× 10× · <kbd>,</kbd><kbd>.</kbd><kbd>/</kbd> upgrade paths · <kbd>Tab</kbd> targeting · <kbd>A</kbd> set aim · <kbd>1</kbd>-<kbd>9</kbd> abilities · <kbd>Esc</kbd> deselect</p>
+  </details>
+  <div class="row"><button class="round sndbtn" aria-label="Toggle sound">🔊</button></div>
+</section>
+
+<!-- ---------- in game ---------- -->
+<div id="top">
+  <button class="round" id="btnMenu" aria-label="Menu">⏸</button>
+  <div class="chip" title="Lives">❤️ <b id="lives">0</b></div>
+  <div class="chip" title="Cash">💲<b id="cash">0</b></div>
+  <div class="chip" title="Round">Round <b id="round">0</b><small id="roundOf"></small></div>
+  <div class="spacer"></div>
+  <button class="round speed" id="btnSpeed" aria-label="Game speed" title="Game speed: 1×, 2×, 3×, 5×, 10× (right-click to go back)">1×</button>
+  <button class="round small" id="btnAuto" aria-label="Start rounds automatically" title="Start the next round automatically">⟳</button>
+  <button class="round big" id="btnGo" aria-label="Start round">▶</button>
+</div>
+<div id="abilities"></div>
+<aside id="panel">
+  <div id="shop">
+    <div class="tabs" id="tabs"></div>
+    <div class="grid" id="grid"></div>
+    <p class="tip" id="shopTip">Pick a robot, then tap next to the track.</p>
+  </div>
+  <div id="info" hidden>
+    <div class="ihead"><canvas id="ipic" width="64" height="64"></canvas><div><h3 id="iname"></h3><small id="ipops"></small></div><button class="round small" id="btnClose" aria-label="Close">✕</button></div>
+    <div class="paths" id="paths"></div>
+    <div class="irow">
+      <button class="btn small aim" id="btnAim" hidden>🎯 Set aim</button>
+      <button class="btn small" id="btnTarget">First</button>
+      <button class="btn small ab" id="btnAbility" hidden></button>
+      <button class="btn small sell" id="btnSell">Sell</button>
+    </div>
+  </div>
+</aside>
+<div id="toast"></div>
+
+<section class="screen dim" id="pause"><div class="card">
+  <h2>Paused</h2>
+  <p id="pauseInfo"></p>
+  <div class="row"><button class="btn mint" id="btnResume">Resume</button><button class="btn" id="btnRestart">Restart</button><button class="btn" id="btnQuit">Main menu</button></div>
+  <div class="row"><button class="round sndbtn" aria-label="Toggle sound">🔊</button></div>
+</div></section>
+<section class="screen dim" id="end"><div class="card">
+  <h2 id="endTitle"></h2><div id="endBody"></div>
+  <div class="row" id="endBtns"></div>
+</div></section>
+
+<script src="js/bugs.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/towers.js"></script>
+<script src="js/core.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

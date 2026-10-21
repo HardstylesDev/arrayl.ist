@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>advanced.war — farms, boons and eight ages · arrayl.ist</title>
+<meta name="description" content="The advanced cut of epoch.war: base defense through eight ages with farms to upgrade, doctrines to pick, a boon every time you evolve, and veteran troops.">
+<meta name="theme-color" content="#2a1450">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><path d=%22M14 86 V40 H30 V30 H40 V40 H56 V86Z%22 fill=%22%233ec1ff%22 stroke=%22%232a1450%22 stroke-width=%226%22 stroke-linejoin=%22round%22/><path d=%22M48 30 V8 L74 16 L48 24%22 fill=%22%23ffd23f%22 stroke=%22%232a1450%22 stroke-width=%225%22 stroke-linejoin=%22round%22/><rect x=%2260%22 y=%2260%22 width=%2230%22 height=%2226%22 rx=%225%22 fill=%22%23c9925a%22 stroke=%22%232a1450%22 stroke-width=%226%22/><path d=%22M64 70 H86%22 stroke=%22%23ffd23f%22 stroke-width=%226%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/advancedwar.css">
+<script>
+// Opened from a home-screen shortcut: older installs of arrayl.ist were locked to portrait. These pages work sideways too, so allow any rotation.
+(function () { function free() { try { if (matchMedia("(display-mode: standalone)").matches && screen.orientation && screen.orientation.lock) screen.orientation.lock("any").catch(function () {}); } catch (e) { /* not supported */ } }
+  free(); addEventListener("pointerdown", free, { once: true }); })();
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- ---------- title ---------- -->
+<section class="screen on" id="title">
+  <a class="homechip" href="../" title="Back to arrayl.ist"><span>←</span> arrayl<i class="dot"></i>ist</a>
+  <h1 class="logo" aria-label="advanced war"><span>advanced</span><i class="dot"></i><span>war</span></h1>
+  <p class="tag">Eight ages. Farms, doctrines and boons. No two wars the same.</p>
+  <div class="diffs" id="diffs"></div>
+  <p class="record-line" id="record"></p>
+  <details class="howto"><summary>How to play</summary>
+    <p>Pick a <b>doctrine</b>, then train troops: they march right and fight whatever they meet. Kills earn <b>gold</b>; every death on either side earns <b>experience</b>. Fill the bar and <b>Evolve</b> through eight ages, and each time you do, choose one of three <b>boons</b>.</p>
+    <p><b>Farms</b> sit in front of your base and drop crates of gold. Tap them, swipe over them, or hover with the mouse to collect; left alone they spoil for half. Every farm has two upgrade paths, <b>Harvest</b> and <b>Market</b>, and only one can go past tier 2.</p>
+    <p>Turrets sit on your tower and shoot by themselves. The <b>Base</b> tab has repairs and permanent upgrades. Troops that keep killing rank up into <b>veterans</b>.</p>
+    <p class="keys"><kbd>1</kbd>-<kbd>4</kbd> troops · <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> turrets · <kbd>T</kbd><kbd>G</kbd><kbd>B</kbd> tabs · <kbd>N</kbd> new farm · <kbd>Z</kbd><kbd>X</kbd> farm upgrades · <kbd>S</kbd> special · <kbd>V</kbd> evolve · <kbd>R</kbd> repair · <kbd>H</kbd> hold · <kbd>F</kbd> speed · <kbd>P</kbd> pause</p>
+  </details>
+  <div class="row"><button class="round sndbtn" aria-label="Toggle sound">🔊</button><a class="btn small" href="../epochwar/" title="The original, unchanged">classic epoch.war</a></div>
+</section>
+
+<!-- ---------- doctrine pick ---------- -->
+<section class="screen" id="doctrines">
+  <div class="picker">
+    <h2>Choose your doctrine <small id="docDiff"></small></h2>
+    <div class="picks" id="docs"></div>
+    <div class="row"><button class="btn" id="btnDocBack">← Back</button></div>
+  </div>
+</section>
+
+<!-- ---------- in game ---------- -->
+<div id="top">
+  <button class="round" id="btnPause" aria-label="Pause">⏸</button>
+  <div class="chip gold" title="Gold: earned by killing enemies and from farms">🪙 <b id="gold">0</b></div>
+  <div class="chip farm" id="farmChip" title="What your farms make per second">🌾 <b id="farmRate">0</b><small>/s</small></div>
+  <div class="chip xp" title="Experience: earned whenever anything dies"><span id="ageName"></span><div class="bar"><i id="xpBar"></i></div><small id="xpText"></small></div>
+  <button class="btn evolve" id="btnEvolve">Evolve ▲</button>
+  <div class="spacer"></div>
+  <button class="btn special" id="btnSpecial"><span id="specialIcon"></span> <span id="specialName"></span><i id="specialCd"></i></button>
+  <button class="btn hold" id="btnHold">🚩 Advance</button>
+  <button class="round" id="btnSpeed" aria-label="Game speed: 1x, 3x or 10x">1×</button>
+</div>
+<div id="bar">
+  <div class="group" id="units"></div>
+  <div class="group tabs" id="tabs">
+    <button data-tab="turrets" class="on" title="Turrets (T)">🏹<span>Turrets</span></button>
+    <button data-tab="farms" title="Farms (G)">🌾<span>Farms</span></button>
+    <button data-tab="base" title="Base (B)">🏰<span>Base</span></button>
+  </div>
+  <div class="group panel on" id="panel-turrets"></div>
+  <div class="group panel" id="panel-farms"></div>
+  <div class="group panel" id="panel-base"></div>
+  <div class="group queue"><small>training</small><div id="queue"></div></div>
+</div>
+<div id="hint"></div>
+<div id="rotate">↻ Turn your phone sideways to see the whole battlefield</div>
+
+<section class="screen dim" id="boon"><div class="picker">
+  <h2>New age: <span id="boonAge"></span></h2>
+  <p class="sub">Choose a boon</p>
+  <div class="picks three" id="boons"></div>
+</div></section>
+<section class="screen dim" id="pause"><div class="card">
+  <h2>Ceasefire</h2>
+  <div class="build"></div>
+  <div class="row"><button class="btn mint" id="btnResume">Back to war</button><button class="btn" id="btnQuit">Give up</button></div>
+  <div class="row"><button class="round sndbtn" aria-label="Toggle sound">🔊</button></div>
+</div></section>
+<section class="screen dim" id="end"><div class="card">
+  <h2 id="endTitle"></h2><div id="endBody"></div>
+  <div class="build"></div>
+  <div class="row"><button class="btn mint" id="btnAgain">Rematch</button><button class="btn" id="btnNewDoc">New doctrine</button><button class="btn" id="btnTitle">Title</button><a class="btn" href="../">arrayl.ist</a></div>
+</div></section>
+
+<script src="js/core.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+*{box-sizing:border-box}
+:root{--ink:#2a1450;--pink:#ff5fa2;--yellow:#ffd23f;--mint:#2ee6a6;--sky:#3ec1ff;--cream:#fff8e8;--red:#e04848}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b0d36;color:var(--ink);font-family:'Fredoka',ui-rounded,system-ui,sans-serif;font-weight:500;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
+button{font:inherit;color:inherit}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.btn{border:4px solid var(--ink);border-radius:16px;background:var(--yellow);padding:8px 20px;font:400 20px 'Lilita One',sans-serif;box-shadow:0 5px 0 var(--ink);cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block;transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 7px 0 var(--ink)}.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.btn.mint{background:var(--mint)}.btn.big{font-size:30px;padding:12px 38px;border-radius:22px}
+.round{width:44px;height:44px;border-radius:50%;border:4px solid var(--ink);background:var(--yellow);box-shadow:0 4px 0 var(--ink);font-size:19px;cursor:pointer;display:inline-grid;place-items:center;padding:0}
+.round:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.musbtn.off{opacity:.45;text-decoration:line-through}
+.card{background:var(--cream);border:5px solid var(--ink);border-radius:26px;box-shadow:0 9px 0 var(--ink);padding:20px 24px 22px;text-align:center;width:min(94vw,520px);animation:pop .3s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.card h2{margin:0 0 8px;font:400 32px/1.05 'Lilita One',sans-serif}
+.card p{margin:8px 0;font-size:17px}
+.card .next{font-size:15px;color:#6b4a9e;font-weight:600}
+.bigstat{font:400 54px/1 'Lilita One';color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink);margin:4px 0}
+.record{display:inline-block;background:var(--pink);color:#fff;border:3px solid var(--ink);border-radius:999px;padding:2px 14px;font:400 18px 'Lilita One';transform:rotate(-3deg)}
+kbd{display:inline-block;min-width:26px;padding:1px 7px;margin:0 2px;border:3px solid var(--ink);border-bottom-width:5px;border-radius:8px;background:#fff;font:800 13px 'JetBrains Mono',monospace;color:var(--ink)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.screen{position:fixed;inset:0;display:none;z-index:20;align-items:center;justify-content:center}
+.screen.on{display:flex}.screen.dim{background:rgba(27,13,54,.6);z-index:40}
+/* title */
+#title{flex-direction:column;gap:12px;text-align:center;background:linear-gradient(180deg,rgba(27,13,54,.75),rgba(27,13,54,.15) 60%,rgba(27,13,54,.55))}
+.logo{margin:0;display:flex;align-items:center;font:400 clamp(56px,13vw,130px)/1 'Lilita One',sans-serif;color:#f4ecd8;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .07em 0 var(--ink);transform:rotate(-2.5deg)}
+.logo span:last-child{color:#ff5f6f}
+.dot{display:inline-block;width:.3em;height:.3em;border-radius:50%;background:#ff4040;border:.07em solid var(--ink);margin:.34em .1em 0;animation:hop 1.4s ease-in-out infinite}
+@keyframes hop{0%,100%{transform:translateY(0)}45%{transform:translateY(-.5em)}}
+.tag{margin:0;font:600 clamp(16px,3vw,24px)/1.2 'Fredoka';color:#fff;text-shadow:0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink)}
+.keys{display:flex;gap:8px 16px;flex-wrap:wrap;justify-content:center;color:#fff;font-weight:600;text-shadow:0 2px 0 var(--ink);max-width:620px;padding:0 10px}
+.best{color:#ffd23f;font:400 18px 'Lilita One';text-shadow:0 2px 0 var(--ink);margin:0;min-height:1.2em}
+.homechip{position:absolute;left:14px;top:12px;display:flex;align-items:center;background:var(--cream);color:var(--ink);text-decoration:none;border:4px solid var(--ink);border-radius:999px;padding:4px 14px;font:400 18px 'Lilita One',sans-serif;box-shadow:0 4px 0 var(--ink)}
+.homechip span{margin-right:6px}.homechip .dot{width:.28em;height:.28em;border-width:.09em;margin:.3em .05em 0;animation-duration:1.8s}
+/* hud */
+#hud{position:fixed;left:0;right:0;top:0;z-index:10;display:none;gap:8px;padding:10px 12px;align-items:center;pointer-events:none;flex-wrap:wrap}
+#hud.on{display:flex}#hud>*{pointer-events:auto}
+#hud .spacer{flex:1}
+.chip{background:rgba(255,248,232,.95);border:4px solid var(--ink);border-radius:999px;padding:3px 14px;font:400 18px 'Lilita One';box-shadow:0 4px 0 var(--ink);white-space:nowrap}
+.chip.hp{color:#e04848;font-size:20px;letter-spacing:2px}.chip.money{background:#d9ffcf}
+#bossbar{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:10;display:none;align-items:center;gap:10px;background:rgba(255,248,232,.95);border:4px solid var(--ink);border-radius:999px;padding:4px 14px;box-shadow:0 4px 0 var(--ink);font:400 18px 'Lilita One'}
+#bossbar.on{display:flex}
+#bossbar .bar{width:min(50vw,320px);height:16px;border:3px solid var(--ink);border-radius:999px;background:#e8e0f5;overflow:hidden}
+#bossbar .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd23f,#e04848);transition:width .2s}
+/* touch controls */
+#touch{position:fixed;left:0;right:0;bottom:0;z-index:15;display:none;justify-content:space-between;padding:12px 14px calc(14px + env(safe-area-inset-bottom));pointer-events:none}
+body.touch #touch{display:flex}
+#touch>div{display:flex;gap:12px;pointer-events:auto}
+#touch button{width:68px;height:68px;border-radius:50%;border:4px solid var(--ink);background:rgba(255,248,232,.85);box-shadow:0 4px 0 var(--ink);font-size:26px;touch-action:none}
+#touch button.on{transform:translateY(3px);box-shadow:0 1px 0 var(--ink);background:var(--yellow)}
+#touch button.act{width:80px;height:80px;background:rgba(255,95,111,.9);color:#fff;font-size:32px}
+@media (max-width:640px){.chip{font-size:14px;padding:2px 9px}.chip.hp{font-size:15px}#bossbar{top:96px}}
+@media (pointer:coarse){#touch{display:flex}}
+a.btn{display:inline-flex;align-items:center}
+#card.top{align-items:flex-start;padding-top:max(70px,8vh);background:rgba(27,13,54,.35)}
+#card.top .card{padding:14px 20px 16px}#card.top .bigstat{font-size:44px}
+#rotate{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:12;display:none;background:var(--yellow);border:4px solid var(--ink);border-radius:18px;padding:8px 16px;font:400 18px 'Lilita One';box-shadow:0 4px 0 var(--ink);text-align:center;pointer-events:none;margin-top:min(32vh,260px)}
+@media (orientation:portrait) and (max-width:700px){#hud.on~#rotate{display:block}}
+
+/* nothing on arrayl.ist is selectable or draggable (text boxes still are, so typing works) */
+*,*::before,*::after{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
+img,svg,canvas,a{-webkit-user-drag:none}

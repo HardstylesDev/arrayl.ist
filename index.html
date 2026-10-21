@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>arrayl.ist — tiny games by HardstylesDev</title>
+<meta name="description" content="arrayl.ist is a little home for silly browser games: an ArrayList clicker and a physics slingshot game.">
+<meta name="theme-color" content="#b239ef">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect x=%2210%22 y=%2210%22 width=%2280%22 height=%2280%22 rx=%2626%22 fill=%22%23ff5fa2%22 stroke=%22%232a1450%22 stroke-width=%228%22/><circle cx=%2235%22 cy=%2242%22 r=%2210%22 fill=%22%23fff%22 stroke=%22%232a1450%22 stroke-width=%224%22/><circle cx=%2265%22 cy=%2242%22 r=%2210%22 fill=%22%23fff%22 stroke=%22%232a1450%22 stroke-width=%224%22/><circle cx=%2238%22 cy=%2244%22 r=%225%22 fill=%22%232a1450%22/><circle cx=%2268%22 cy=%2244%22 r=%225%22 fill=%22%232a1450%22/><path d=%22M32 64 Q50 82 68 64%22 fill=%22none%22 stroke=%22%232a1450%22 stroke-width=%228%22 stroke-linecap=%22round%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+@property --h { syntax: '<number>'; inherits: true; initial-value: 280; }
+*{box-sizing:border-box}
+:root{--ink:#2a1450;--pink:#ff5fa2;--yellow:#ffd23f;--mint:#2ee6a6;--sky:#3ec1ff;--orange:#ff8a3d;--lilac:#a06bff;--cream:#fff8e8}
+html{-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;min-height:100vh;color:var(--ink);font-family:'Fredoka',ui-rounded,'Trebuchet MS',system-ui,sans-serif;font-weight:500;
+  background:linear-gradient(180deg,#2fa9f5,#7fd3ff 36%,#ffe2b8 66%,#2ee0d2 66.2%,#12b2c6);background-attachment:fixed;overflow-x:hidden;
+}
+@keyframes hue{from{--h:268}to{--h:352}}
+.mono{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace}
+:focus-visible{outline:4px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px var(--ink)}
+
+/* ---------- floating background ---------- */
+#scene{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block}
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.bg::before{display:none;content:'';position:absolute;inset:-40px;background-image:radial-gradient(rgba(255,255,255,.22) 3px,transparent 3.5px);background-size:34px 34px;animation:drift 22s linear infinite}
+@keyframes drift{to{transform:translate(34px,34px)}}
+.glyph{position:absolute;font-family:'JetBrains Mono',monospace;font-weight:800;color:rgba(255,255,255,.2);animation:floaty var(--d) ease-in-out var(--dl) infinite alternate}
+@keyframes floaty{from{transform:translateY(0) rotate(var(--r0))}to{transform:translateY(-70px) rotate(var(--r1))}}
+
+/* ---------- layout ---------- */
+main{position:relative;z-index:1;max-width:1040px;margin:0 auto;padding:clamp(22px,5vw,56px) 20px 40px;display:flex;flex-direction:column;align-items:center;gap:clamp(18px,3vw,30px)}
+header{text-align:center}
+.logo{margin:0;display:flex;align-items:center;justify-content:center;font:400 clamp(64px,15vw,150px)/1 'Lilita One',sans-serif;color:#fff;letter-spacing:.5px;
+  -webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .07em 0 var(--ink);transform:rotate(-2deg)}
+.dot{display:inline-block;width:.32em;height:.32em;border-radius:50%;background:var(--yellow);border:.07em solid var(--ink);margin:.34em .1em 0;animation:hop 1.4s ease-in-out infinite;-webkit-text-stroke:0}
+@keyframes hop{0%,100%{transform:translateY(0) scale(1,1)}45%{transform:translateY(-.55em) scale(.92,1.08)}55%{transform:translateY(-.55em)}90%{transform:translateY(0) scale(1.2,.8)}}
+.tag{display:inline-block;margin:6px 0 0;background:var(--ink);color:var(--mint);padding:6px 16px;border-radius:999px;font-size:clamp(13px,2.4vw,17px);font-weight:700}
+.sub{margin:12px 0 0;font-weight:600;font-size:clamp(17px,3vw,22px);color:#fff;text-shadow:0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink)}
+
+/* ---------- game cards ---------- */
+.games{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(18px,3vw,30px);align-items:stretch}
+.game{position:relative;display:flex;flex-direction:column;text-decoration:none;color:var(--ink);background:var(--cream);border:5px solid var(--ink);border-radius:32px;box-shadow:0 10px 0 var(--ink);overflow:hidden;transition:transform .12s,box-shadow .12s}
+.game:hover{transform:translateY(-6px) rotate(-.8deg);box-shadow:0 16px 0 var(--ink)}
+.game:active{transform:translateY(4px);box-shadow:0 3px 0 var(--ink)}
+.art{display:block;width:100%;height:auto;border-bottom:5px solid var(--ink)}
+.idx{position:absolute;left:12px;top:10px;z-index:2;background:var(--ink);color:var(--mint);font-weight:800;font-size:14px;padding:3px 12px;border-radius:12px;transform:rotate(-6deg);border:3px solid #fff}
+.body{display:flex;flex-direction:column;gap:10px;padding:16px 20px 20px;flex:1}
+.body h2{margin:0;font:400 clamp(30px,4.5vw,40px)/1 'Lilita One',sans-serif}
+.body p{margin:0;font-size:18px;line-height:1.3}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tags span{font-size:13px;font-weight:700;background:#e8dcff;border:3px solid var(--ink);border-radius:999px;padding:1px 11px}
+.row{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px}
+.prog{font-weight:700;font-size:14px;background:var(--mint);border:3px solid var(--ink);border-radius:999px;padding:2px 12px;white-space:nowrap}
+.prog:empty{display:none}
+.play{margin-left:auto;font:400 26px 'Lilita One',sans-serif;background:var(--yellow);border:4px solid var(--ink);border-radius:18px;padding:6px 26px;box-shadow:0 5px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.game:hover .play{background:var(--mint)}
+.game.soon{border-style:dashed;background:rgba(255,248,232,.55);box-shadow:none;cursor:default;justify-content:center;align-items:center;text-align:center;gap:6px;padding:30px 20px;min-height:200px}
+.game.soon:hover{transform:none;box-shadow:none}
+.soon .nul{font:800 clamp(44px,7vw,64px)/1 'JetBrains Mono',monospace;color:#fff;-webkit-text-stroke:.12em var(--ink);paint-order:stroke fill}
+.soon p{font-weight:600;font-size:17px}
+
+/* ---------- footer ---------- */
+footer{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.credits{display:flex;flex-wrap:wrap;gap:8px 10px;justify-content:center;align-items:center;font-weight:600;font-size:15px;color:#fff;text-shadow:0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink)}
+.clink{display:inline-flex;align-items:center;gap:6px;border:3px solid var(--ink);border-radius:999px;background:var(--cream);color:var(--ink);text-decoration:none;padding:4px 14px;font:700 14px 'Fredoka',sans-serif;text-shadow:none;box-shadow:0 3px 0 var(--ink);cursor:pointer;transition:transform .08s,box-shadow .08s}
+.clink:hover{transform:translateY(-2px);box-shadow:0 5px 0 var(--ink)}.clink:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.note{margin:0;font-size:13px;font-weight:600;color:#fff;opacity:.85;text-shadow:0 1px 0 var(--ink)}
+/* ---------- archive ---------- */
+.archive{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px}
+.archlink{background:none;border:none;padding:4px 8px;cursor:pointer;color:#fff;text-shadow:0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink);font-size:13px;font-weight:700;text-decoration:underline dotted;text-underline-offset:4px}
+.archlink:hover{color:#fff}
+.archived[hidden]{display:none}
+.archived .game{filter:saturate(.55);opacity:.9}
+.archived .game:hover{filter:none;opacity:1}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;z-index:5;background:var(--cream);border:4px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink);padding:8px 18px;font-weight:700;transition:opacity .2s,transform .2s;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){body,.bg::before,.glyph,.dot{animation:none}}
+/* nothing on arrayl.ist is selectable or draggable (text boxes still are, so typing works) */
+*,*::before,*::after{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
+img,svg,canvas,a{-webkit-user-drag:none}
+</style>
+<script>
+// Opened from a home-screen shortcut: older installs of arrayl.ist were locked to portrait. These pages work sideways too, so allow any rotation.
+(function () { function free() { try { if (matchMedia("(display-mode: standalone)").matches && screen.orientation && screen.orientation.lock) screen.orientation.lock("any").catch(function () {}); } catch (e) { /* not supported */ } }
+  free(); addEventListener("pointerdown", free, { once: true }); })();
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="bg" id="bg" aria-hidden="true"></div>
+
+<main>
+  <header>
+    <h1 class="logo" aria-label="arrayl.ist"><span>arrayl</span><i class="dot"></i><span>ist</span></h1>
+    <span class="tag mono">new ArrayList&lt;Game&gt;()</span>
+    <p class="sub">Tiny games, built for fun. Pick one!</p>
+  </header>
+
+  <section class="games" aria-label="Games">
+
+    <!-- games[0]: rusty.pants -->
+    <a class="game" id="game-rusty" href="rustypants/">
+      <span class="idx mono">[0]</span>
+      <svg class="art" viewBox="0 0 300 190" role="img" aria-label="A stick-thin robot in huge copper pants sprints downhill toward a loop-de-loop at sunset, gears flying, firing a pistol at a laser drone" stroke="#2a1450" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+        <defs><linearGradient id="rpsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fb4f4"/><stop offset=".6" stop-color="#8fdcff"/><stop offset="1" stop-color="#e8f8ff"/></linearGradient>
+          <linearGradient id="rppants" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb066"/><stop offset="1" stop-color="#d0642a"/></linearGradient></defs>
+        <rect width="300" height="190" fill="url(#rpsky)" stroke="none"/>
+        <circle cx="62" cy="40" r="20" fill="#fff3a0" stroke-width="4"/>
+        <g stroke-width="3"><path d="M150 40 a12 12 0 0 1 22 -6 a14 14 0 0 1 26 4 a10 10 0 0 1 -4 18 h-40 a10 10 0 0 1 -4 -16Z" fill="#fff"/></g>
+        <path d="M0 120 L40 76 L66 92 L100 60 L140 104 L190 70 L230 100 L270 66 L300 90 V190 H0Z" fill="#9fcde6" stroke="none"/><path d="M0 128 Q60 104 120 122 T240 116 T300 112 V190 H0Z" fill="#7fcf6a" stroke="none"/>
+        <g stroke-width="3"><path d="M30 120 V96" stroke-width="5"/><circle cx="30" cy="88" r="14" fill="#3fae5a"/><path d="M168 118 V94" stroke-width="5"/><circle cx="168" cy="86" r="12" fill="#3fae5a"/></g>
+        <!-- the loop -->
+        <circle cx="236" cy="118" r="42" fill="none" stroke-width="14"/><circle cx="236" cy="118" r="42" fill="none" stroke="#c48a45" stroke-width="7"/><circle cx="236" cy="118" r="35" fill="none" stroke="#5cc84c" stroke-width="2"/>
+        <!-- the hill: rust ground with a copper edge and a neon line -->
+        <path d="M0 108 C60 104 90 120 130 146 C160 164 200 162 300 160 V190 H0Z" fill="#9a6634"/>
+        <path d="M0 108 C60 104 90 120 130 146 C160 164 200 162 300 160" fill="none" stroke="#5cc84c" stroke-width="7"/>
+        <path d="M0 106 C60 102 90 118 130 144 C160 162 200 160 300 158" fill="none" stroke="#b6f08a" stroke-width="2"/>
+        <g fill="#b9b0a2" stroke-width="2" opacity=".9"><circle cx="40" cy="140" r="9"/><circle cx="90" cy="164" r="12"/><circle cx="190" cy="178" r="8"/><circle cx="250" cy="182" r="10"/></g>
+        <!-- speed trail and gears -->
+        <path d="M30 104 Q60 104 84 116" fill="none" stroke="#ffb066" stroke-width="7" opacity=".5"/>
+        <g fill="#ffc93a" stroke-width="3"><circle cx="136" cy="112" r="7"/><circle cx="156" cy="124" r="7"/><circle cx="176" cy="132" r="7"/><circle cx="236" cy="88" r="6"/></g>
+        <g fill="#2a1450" stroke="none"><circle cx="136" cy="112" r="2"/><circle cx="156" cy="124" r="2"/><circle cx="176" cy="132" r="2"/></g>
+        <!-- the robot: a stick figure in huge copper pants, mid-sprint, hair streaming back -->
+        <g transform="rotate(14 104 110)">
+          <path d="M98 62 Q80 58 66 40 Q78 68 96 70Z" fill="#eeeaf3" stroke-width="3"/><path d="M102 60 L98 44 L108 58Z M108 59 L112 46 L114 60Z" fill="#eeeaf3" stroke-width="3"/>
+          <path d="M104 82 L84 92 L74 86" fill="none" stroke-width="4"/>
+          <path d="M104 108 L90 122 L80 136 M104 108 L118 118 L128 124" fill="none" stroke-width="13"/>
+          <path d="M104 108 L90 122 L80 136 M104 108 L118 118 L128 124" fill="none" stroke="#e07a35" stroke-width="8"/>
+          <path d="M72 134 L88 140 L84 146 L70 144Z M124 118 L134 128 L128 132 L120 124Z" fill="#e07a35" stroke-width="2.5"/>
+          <path d="M104 108 L106 80" stroke-width="4.5"/>
+          <path d="M106 84 L120 80 L130 76" fill="none" stroke-width="4"/><rect x="128" y="71" width="14" height="6" rx="2" fill="#9a5a32" stroke-width="2.5"/>
+          <circle cx="106" cy="68" r="12" fill="#eeeaf3" stroke-width="3.2"/>
+          <rect x="110" y="64" width="3.4" height="6" rx="1.6" fill="#3fe8ff" stroke="none"/><rect x="115.5" y="63.4" width="3.2" height="6" rx="1.6" fill="#3fe8ff" stroke="none"/>
+        </g>
+        <path d="M150 62 L190 46" stroke="#ffd23f" stroke-width="3"/>
+        <!-- a laser drone, lining him up -->
+        <path d="M262 36 L120 80" stroke="#ff3a3a" stroke-width="2" stroke-dasharray="6 6" opacity=".9"/>
+        <g stroke-width="3"><path d="M248 30 H280" /><ellipse cx="248" cy="27" rx="10" ry="2.5" fill="#dcdcf0" stroke-width="1.5"/><ellipse cx="280" cy="27" rx="10" ry="2.5" fill="#dcdcf0" stroke-width="1.5"/>
+          <circle cx="264" cy="38" r="11" fill="#6a6478"/><circle cx="261" cy="39" r="4" fill="#ff3a3a" stroke-width="2"/></g>
+        <g stroke="none" fill="#fff6b0"><path d="M60 40 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2Z"/></g>
+      </svg>
+      <div class="body">
+        <h2>Rusty Pants</h2>
+        <p>A scrap robot in very loud pants. Megacorp snatched Nutsy! Flip, wall-jump and slide from sunny Green Valley up to the CEO's top floor, and beat a boss in every chapter.</p>
+        <div class="tags"><span>platformer</span><span>parkour</span><span>4 bosses</span></div>
+        <div class="row"><span class="prog mono" id="prog-rusty"></span><span class="play" id="play-rusty">Play</span></div>
+      </div>
+    </a>
+
+    <!-- games[1]: craft.wars -->
+    <a class="game" id="game-craft" href="craftwars/">
+      <span class="idx mono">[1]</span>
+      <svg class="art" viewBox="0 0 300 190" role="img" aria-label="Two little robots on a wooden raft lobbing a rubber ball at an enemy robot, who topples off its raft into the sea with a splash" stroke="#2a1450" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+        <defs><linearGradient id="cwsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#dff6ff"/></linearGradient>
+          <linearGradient id="cwsea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f86c8"/><stop offset="1" stop-color="#39c3ef"/></linearGradient>
+          <radialGradient id="cwball" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#f4ffb0"/><stop offset=".55" stop-color="#d7f34a"/><stop offset="1" stop-color="#a8c42a"/></radialGradient></defs>
+        <rect width="300" height="190" fill="url(#cwsky)" stroke="none"/>
+        <circle cx="254" cy="32" r="26" fill="#fffbd0" stroke="none" opacity=".6"/><circle cx="254" cy="32" r="15" fill="#fff3a0"/>
+        <g fill="#8fc6e6" stroke="none"><rect x="96" y="80" width="40" height="18"/><rect x="104" y="68" width="24" height="12"/><rect x="176" y="40" width="5" height="58"/><rect x="176" y="40" width="36" height="5"/><rect x="204" y="44" width="2" height="18"/></g>
+        <!-- the sea: a surface that recedes, then the cut-away front -->
+        <path d="M0 98 H300 V150 H0Z" fill="url(#cwsea)" stroke="none"/><path d="M0 98 H300"/>
+        <g fill="none" stroke="#fff" stroke-width="3" opacity=".7"><path d="M20 112 q6 -4 12 0 M84 120 q6 -4 12 0 M150 110 q6 -4 12 0 M226 118 q6 -4 12 0 M52 136 q8 -5 16 0 M186 138 q8 -5 16 0"/></g>
+        <path d="M0 152 Q15 146 30 152 T60 152 T90 152 T120 152 T150 152 T180 152 T210 152 T240 152 T270 152 T300 152 V190 H0Z" fill="#0c4a8e"/>
+        <!-- your raft, flag and crew -->
+        <path d="M14 132 L22 124 H106 L98 132Z" fill="#f0c27e"/><path d="M98 132 L106 124 V136 L98 144Z" fill="#b8813f"/><rect x="14" y="132" width="84" height="12" fill="#d8a05a"/>
+        <path d="M22 124 V82" stroke-width="4"/><path d="M22 82 h22 v14 h-22Z" fill="#3ec1ff" stroke-width="3.5"/>
+        <!-- Sprocket, bald and caped, mid-throw -->
+        <g stroke-width="3"><path d="M44 104 Q30 112 32 124 L46 120Z" fill="#ff4d5e"/><ellipse cx="48" cy="114" rx="11" ry="10" fill="#3b47c4"/><path d="M49 108 l4 4 -4 6 -4 -6Z" fill="#ffd23f" stroke-width="2"/>
+          <circle cx="48" cy="92" r="12" fill="#ecd08a"/><ellipse cx="51" cy="91" rx="4" ry="4.5" fill="#fff" stroke-width="2"/><ellipse cx="57" cy="91" rx="4" ry="4.5" fill="#fff" stroke-width="2"/><circle cx="52.5" cy="91" r="1.6" fill="#2a1450" stroke="none"/><circle cx="58.5" cy="91" r="1.6" fill="#2a1450" stroke="none"/><path d="M47 85 l5 1.5 M55 86.5 l5 -1.5" stroke-width="2"/>
+          <path d="M57 110 L70 98" stroke-width="5"/><path d="M57 110 L70 98" stroke="#3b47c4" stroke-width="2.5"/><circle cx="71" cy="97" r="3.5" fill="#ecd08a" stroke-width="2"/></g>
+        <!-- Widget, the baby in a diaper -->
+        <g stroke-width="3"><ellipse cx="82" cy="116" rx="9" ry="8.5" fill="#ecd896"/><path d="M73.5 118 Q82 124 90.5 118 L90 121 Q82 127 74 121Z" fill="#fff" stroke-width="2"/>
+          <circle cx="82" cy="98" r="10.5" fill="#ecd896"/><path d="M81 87.5 q-1 -5 4 -4" fill="none" stroke-width="2"/><ellipse cx="84" cy="97" rx="3.5" ry="4" fill="#fff" stroke-width="2"/><ellipse cx="89.5" cy="97" rx="3.5" ry="4" fill="#fff" stroke-width="2"/><circle cx="85" cy="97" r="1.4" fill="#2a1450" stroke="none"/><circle cx="90.5" cy="97" r="1.4" fill="#2a1450" stroke="none"/><rect x="86" y="103" width="2" height="2.5" fill="#fff" stroke-width="1"/></g>
+        <!-- the throw -->
+        <path d="M76 70 Q150 -6 214 70" fill="none" stroke-dasharray="2 12" stroke-width="6"/>
+        <circle cx="206" cy="58" r="9" fill="url(#cwball)" stroke-width="3.5"/><path d="M200 52 q6 6 0 12" fill="none" stroke="#fff" stroke-width="2"/>
+        <!-- the enemy raft, one bot standing, one tipping into the sea -->
+        <path d="M188 128 L196 120 H284 L276 128Z" fill="#f0c27e"/><path d="M276 128 L284 120 V132 L276 140Z" fill="#b8813f"/><rect x="188" y="128" width="88" height="12" fill="#d8a05a"/>
+        <g stroke-width="3.5"><path d="M236 122 v-8 M246 122 v-8" stroke-width="4"/><rect x="230" y="96" width="22" height="18" rx="5" fill="#ff5f6f"/><rect x="231" y="78" width="20" height="16" rx="5" fill="#ff5f6f"/><rect x="234" y="81" width="14" height="10" rx="3" fill="#1d1236" stroke="none"/><rect x="236" y="84" width="3" height="4" fill="#ff6b6b" stroke="none"/><rect x="243" y="84" width="3" height="4" fill="#ff6b6b" stroke="none"/><path d="M229 76 L233 70 H250 L253 76Z" fill="#8a86a3" stroke-width="3"/></g>
+        <g transform="translate(-18 4) rotate(38 290 116)" stroke-width="3.5"><rect x="280" y="98" width="22" height="18" rx="5" fill="#ff5f6f"/><rect x="281" y="80" width="20" height="16" rx="5" fill="#ff5f6f"/><rect x="284" y="83" width="14" height="10" rx="3" fill="#1d1236" stroke="none"/><path d="M286 85 l4 4 M290 85 l-4 4 M293 85 l4 4 M297 85 l-4 4" stroke="#ff6b6b" stroke-width="2"/></g>
+        <g fill="#e8fbff" stroke-width="2.5"><circle cx="262" cy="146" r="4"/><circle cx="276" cy="140" r="3.5"/><circle cx="290" cy="144" r="3"/><circle cx="254" cy="138" r="2.5"/></g>
+        <ellipse cx="274" cy="152" rx="18" ry="5" fill="none" stroke="#fff" stroke-width="3"/>
+        <g stroke="none" fill="#ffd23f"><path d="M150 26 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2Z"/></g>
+      </svg>
+      <div class="body">
+        <h2>Craftwars</h2>
+        <p>Pirate robots kidnapped Mom and Dad. Lob rubber balls, grenades and rockets, knock bots into the sea, and upgrade your raft into a ship to get them back.</p>
+        <div class="tags"><span>artillery</span><span>turn-based</span><span>20 levels</span></div>
+        <div class="row"><span class="prog mono" id="prog-craft"></span><span class="play" id="play-craft">Play</span></div>
+      </div>
+    </a>
+
+    <!-- games[2]: advanced.smash -->
+    <a class="game" id="game-asmash" href="advancedsmash/">
+      <span class="idx mono">[2]</span>
+      <svg class="art" viewBox="0 0 300 190" role="img" aria-label="A glossy pink ball in a slingshot aiming at a 3D tower of wood, stone and glass with a beetle on top" stroke="#2a1450" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+        <defs><linearGradient id="sk3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#dff6ff"/></linearGradient>
+          <radialGradient id="ball3" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ffc2dd"/><stop offset=".5" stop-color="#ff5fa2"/><stop offset="1" stop-color="#c8306e"/></radialGradient>
+          <radialGradient id="bug3" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#c6f5b0"/><stop offset=".55" stop-color="#4fc06a"/><stop offset="1" stop-color="#2f9a4e"/></radialGradient></defs>
+        <rect width="300" height="190" fill="url(#sk3)" stroke="none"/>
+        <circle cx="252" cy="34" r="30" fill="#fffbd0" stroke="none" opacity=".6"/><circle cx="252" cy="34" r="17" fill="#fff3a0"/>
+        <path d="M0 132 Q70 98 150 122 T300 112 V190 H0Z" fill="#9be07f" stroke="none"/>
+        <!-- the stage: a lit top that recedes, then the cut-away front -->
+        <path d="M0 140 H300 V170 H0Z" fill="#7fd862" stroke="none"/><path d="M0 150 H300 M0 160 H300" stroke="#5cc84c" stroke-width="3" opacity=".7"/>
+        <path d="M0 170 H300 V190 H0Z" fill="#8a5a32"/><path d="M0 170 H300" stroke="#5cc84c" stroke-width="8"/><path d="M0 170 H300"/>
+        <ellipse cx="236" cy="166" rx="46" ry="6" fill="#1a0c2a" stroke="none" opacity=".25"/>
+        <path d="M62 170 V140 M62 140 L46 118 M62 140 L80 120" fill="none" stroke="#2a1450" stroke-width="14"/><path d="M62 170 V140 M62 140 L46 118 M62 140 L80 120" fill="none" stroke="#a06a35" stroke-width="7"/>
+        <path d="M68 124 Q120 26 200 80" fill="none" stroke-dasharray="2 12" stroke-width="7"/>
+        <!-- the tower as prisms: side faces first, then fronts -->
+        <path d="M220 120 L228 112 V162 L220 170Z M266 120 L274 112 V162 L266 170Z" fill="#c48a45"/>
+        <path d="M198 106 L206 98 H282 L274 106Z" fill="#d6d3e6"/><path d="M274 106 L282 98 V112 L274 120Z" fill="#9a96b3"/>
+        <rect x="206" y="120" width="14" height="50" rx="2" fill="#e0a860"/><rect x="252" y="120" width="14" height="50" rx="2" fill="#e0a860"/>
+        <rect x="198" y="106" width="76" height="14" rx="2" fill="#b9b5cc"/>
+        <path d="M248 134 L254 128 V164 L248 170Z" fill="#8fd8f0" fill-opacity=".7"/><rect x="222" y="134" width="26" height="36" rx="2" fill="#aaecff" fill-opacity=".75"/>
+        <path d="M226 70 L222 56 M244 70 L248 56" fill="none" stroke-width="4"/><circle cx="222" cy="55" r="4" fill="#ff5fa2" stroke-width="3"/><circle cx="248" cy="55" r="4" fill="#ff5fa2" stroke-width="3"/>
+        <circle cx="240" cy="86" r="20" fill="url(#bug3)"/><path d="M240 106 Q242 90 240 66" fill="none" stroke="#2f7a3e" stroke-width="3"/>
+        <circle cx="232" cy="84" r="6.5" fill="#fff" stroke-width="3"/><circle cx="247" cy="84" r="6.5" fill="#fff" stroke-width="3"/><circle cx="230" cy="86" r="3" fill="#2a1450" stroke="none"/><circle cx="245" cy="86" r="3" fill="#2a1450" stroke="none"/>
+        <circle cx="62" cy="112" r="21" fill="url(#ball3)"/>
+        <ellipse cx="53" cy="102" rx="7" ry="3.5" fill="#fff" stroke="none" opacity=".8" transform="rotate(-35 53 102)"/>
+        <circle cx="54" cy="110" r="6.5" fill="#fff" stroke-width="3"/><circle cx="71" cy="110" r="6.5" fill="#fff" stroke-width="3"/><circle cx="56" cy="111" r="3" fill="#2a1450" stroke="none"/><circle cx="73" cy="111" r="3" fill="#2a1450" stroke="none"/>
+        <path d="M54 121 Q63 128 72 121" fill="none" stroke-width="4"/><path d="M46 101 L58 105 M78 101 L66 105" fill="none" stroke-width="4"/>
+        <g stroke="none" fill="#ffd23f"><path d="M150 40 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2Z"/></g>
+      </svg>
+      <div class="body">
+        <h2 style="font-size:clamp(26px,3.6vw,35px)">Stack Smash 3D</h2>
+        <p>The advanced cut of Stack Smash, now a little 3D diorama. New models and particles, ammo you can reorder, keyboard aiming and accessibility settings. Your stars carry over.</p>
+        <div class="tags"><span>physics</span><span>slingshot</span><span>3D</span></div>
+        <div class="row"><span class="prog mono" id="prog-asmash"></span><span class="play" id="play-asmash">Play</span></div>
+      </div>
+    </a>
+
+    <!-- games[3]: bot.brawl -->
+    <a class="game" id="game-brawl" href="botbrawl/">
+      <span class="idx mono">[3]</span>
+      <svg class="art" viewBox="0 0 300 190" role="img" aria-label="Two cartoon robots facing off in an arena, one with a sword, one with a hammer" stroke="#2a1450" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+        <defs><linearGradient id="bbsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b0d36"/><stop offset=".6" stop-color="#5a2470"/><stop offset="1" stop-color="#ff8a5c"/></linearGradient></defs>
+        <rect width="300" height="190" fill="url(#bbsky)" stroke="none"/>
+        <rect y="58" width="300" height="62" fill="#2e1650" stroke="none"/>
+        <g stroke="none"><rect x="10" y="66" width="22" height="18" rx="6" fill="#ff5fa2"/><rect x="40" y="70" width="22" height="18" rx="6" fill="#ffd23f"/><rect x="70" y="66" width="22" height="18" rx="6" fill="#2ee6a6"/><rect x="100" y="70" width="22" height="18" rx="6" fill="#3ec1ff"/><rect x="130" y="66" width="22" height="18" rx="6" fill="#a06bff"/><rect x="160" y="70" width="22" height="18" rx="6" fill="#ff8a3d"/><rect x="190" y="66" width="22" height="18" rx="6" fill="#ff5fa2"/><rect x="220" y="70" width="22" height="18" rx="6" fill="#2ee6a6"/><rect x="250" y="66" width="22" height="18" rx="6" fill="#ffd23f"/><rect x="278" y="70" width="22" height="18" rx="6" fill="#3ec1ff"/>
+          <rect x="24" y="92" width="22" height="18" rx="6" fill="#b9b5cc"/><rect x="54" y="96" width="22" height="18" rx="6" fill="#ff5fa2"/><rect x="84" y="92" width="22" height="18" rx="6" fill="#ffd23f"/><rect x="200" y="96" width="22" height="18" rx="6" fill="#a06bff"/><rect x="230" y="92" width="22" height="18" rx="6" fill="#2ee6a6"/><rect x="262" y="96" width="22" height="18" rx="6" fill="#ff8a3d"/></g>
+        <path d="M0 168 H300 V190 H0Z" fill="#8f8aa8"/><path d="M0 168 H300"/>
+        <!-- left bot: blue, sword raised -->
+        <path d="M66 166 V146 M82 166 V146" stroke-width="12"/><path d="M66 166 V146 M82 166 V146" stroke="#3ec1ff" stroke-width="6"/>
+        <rect x="58" y="112" width="32" height="38" rx="9" fill="#3ec1ff"/><rect x="58" y="136" width="32" height="5" fill="#ffd23f" stroke="none"/>
+        <rect x="60" y="82" width="28" height="26" rx="7" fill="#3ec1ff"/><rect x="64" y="90" width="20" height="8" rx="4" fill="#ff5fa2" stroke-width="3"/>
+        <path d="M74 82 V72" stroke-width="4"/><circle cx="74" cy="70" r="4" fill="#ffd23f" stroke-width="3"/>
+        <path d="M90 120 L106 108" stroke-width="10"/><path d="M90 120 L106 108" stroke="#3ec1ff" stroke-width="5"/>
+        <path d="M106 108 L132 72" stroke-width="5"/><path d="M108 106 L134 70 L130 68 Z" fill="#eef3ff" stroke-width="3"/>
+        <!-- right bot: pink, hammer -->
+        <path d="M218 166 V146 M234 166 V146" stroke-width="12"/><path d="M218 166 V146 M234 166 V146" stroke="#ff5fa2" stroke-width="6"/>
+        <rect x="210" y="112" width="32" height="38" rx="9" fill="#ff5fa2"/><rect x="210" y="136" width="32" height="5" fill="#2a1450" stroke="none"/>
+        <path d="M212 108 V92 A14 14 0 0 1 240 92 V108 Z" fill="#ff5fa2"/>
+        <circle cx="226" cy="96" r="7" fill="#fff" stroke-width="3"/><circle cx="223" cy="96" r="3" fill="#e04848" stroke="none"/>
+        <path d="M210 120 L194 112" stroke-width="10"/><path d="M210 120 L194 112" stroke="#ff5fa2" stroke-width="5"/>
+        <path d="M194 112 L176 84" stroke-width="5"/><rect x="164" y="70" width="24" height="16" rx="4" fill="#8fa3b8" transform="rotate(-33 176 78)"/>
+        <!-- speech bubble -->
+        <path d="M118 22 H188 A10 10 0 0 1 198 32 V44 A10 10 0 0 1 188 54 H160 L150 64 L150 54 H118 A10 10 0 0 1 108 44 V32 A10 10 0 0 1 118 22 Z" fill="#fff8e8" stroke-width="4"/>
+        <text x="153" y="43" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="800" font-size="13" fill="#2a1450" stroke="none">404 skill</text>
+      </svg>
+      <div class="body">
+        <h2>Bot Brawl</h2>
+        <p>Build a robot from scrap, buy blades, hammers, guns and hacks, and trash-talk your way up the arena to revoke R00T's permissions.</p>
+        <div class="tags"><span>rpg</span><span>turn-based</span><span>gladiators</span></div>
+        <div class="row"><span class="prog mono" id="prog-brawl"></span><span class="play" id="play-brawl">Play</span></div>
+      </div>
+    </a>
+
+    <!-- games[4]: skull.bot -->
+    <a class="game" id="game-skull" href="skullbot/">
+      <span class="idx mono">[4]</span>
+      <svg class="art" viewBox="0 0 300 190" role="img" aria-label="A little robot in a huge horned skull mask holding a chainsaw in an office" stroke="#2a1450" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+        <rect width="300" height="190" fill="#e9e1cf" stroke="none"/>
+        <rect y="120" width="300" height="48" fill="#cfc4ad" stroke="none"/><path d="M0 120 H300"/>
+        <rect x="0" y="0" width="300" height="16" fill="#b9b0a0" stroke="none"/><path d="M0 16 H300"/><rect x="40" y="12" width="70" height="8" rx="3" fill="#fffbe0"/><rect x="190" y="12" width="70" height="8" rx="3" fill="#fffbe0"/>
+        <rect x="196" y="34" width="60" height="70" rx="3" fill="#fff8e8" stroke-width="4"/><rect x="203" y="41" width="46" height="34" fill="#3ec1ff" stroke="none"/><text x="226" y="94" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="11" fill="#2a1450" stroke="none">SYNERGY</text>
+        <path d="M0 168 H300 V190 H0Z" fill="#6b6f8a"/><path d="M0 168 H300"/>
+        <g fill="#1c1226" stroke="none"><ellipse cx="200" cy="176" rx="26" ry="5"/><ellipse cx="236" cy="181" rx="14" ry="3"/><circle cx="214" cy="122" r="4"/></g>
+        <!-- an office bot, fleeing -->
+        <path d="M228 166 L222 146 M240 166 L244 146" stroke="#6a6a7a" stroke-width="6"/><rect x="220" y="114" width="28" height="34" rx="7" fill="#cfe8ff"/>
+        <path d="M222 120 L212 100 M246 120 L256 100" stroke="#cfe8ff" stroke-width="5"/><rect x="218" y="86" width="32" height="26" rx="5" fill="#e9e1cf"/><rect x="222" y="90" width="24" height="17" rx="3" fill="#ff5f6f" stroke-width="3"/>
+        <circle cx="229" cy="97" r="3" fill="none" stroke-width="2.5"/><circle cx="239" cy="97" r="3" fill="none" stroke-width="2.5"/>
+        <!-- skullbot -->
+        <path d="M84 168 V146 M98 168 V146" stroke="#141018" stroke-width="7"/><rect x="76" y="114" width="30" height="36" rx="10" fill="#1a1420"/>
+        <path d="M70 70 C58 52 58 38 70 26 C68 40 72 50 84 60Z M118 70 C130 52 130 38 118 26 C120 40 116 50 104 60Z" fill="#7a2030"/>
+        <path d="M66 96 C62 50 126 50 122 96 L116 112 L72 112Z" fill="#f4ecd8"/>
+        <path d="M76 80 L92 76 L90 92 L78 92Z M112 80 L96 76 L98 92 L110 92Z" fill="#0d0810" stroke="none"/><circle cx="85" cy="85" r="3.5" fill="#ff4040" stroke="none"/><circle cx="103" cy="85" r="3.5" fill="#ff4040" stroke="none"/>
+        <rect x="78" y="104" width="32" height="13" rx="4" fill="#e8dcc0" stroke-width="3"/>
+        <rect x="106" y="124" width="28" height="20" rx="5" fill="#ff8a3d"/><rect x="132" y="128" width="58" height="11" rx="5" fill="#b9bec8"/>
+        <g stroke="none" fill="#ffd23f"><circle cx="196" cy="128" r="3"/><circle cx="202" cy="138" r="2.5"/><circle cx="194" cy="142" r="2"/></g>
+      </svg>
+      <div class="body">
+        <h2>Skull Bot</h2>
+        <p>A tiny robot in a huge demon skull clocks in at Synergy Corp. Chainsaw the open-plan office, duck and shoot past security, and fire the CEO.</p>
+        <div class="tags"><span>action</span><span>chainsaw</span><span>cover shooter</span></div>
+        <div class="row"><span class="prog mono" id="prog-skull"></span><span class="play" id="play-skull">Play</span></div>
+      </div>
+    </a>
+
+    <!-- games[5]: advanced.bug -->
+    <a class="game" id="game-advbug" href="advancedbug/">
+      <span class="idx mono">[5]</span>
+      <svg class="art" viewBox="0 0 300 190" role="img" aria-label="Little standing robots guarding a track that dives into a tunnel, with a brick wall and a line of bugs" stroke="#2a1450" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+        <rect width="300" height="190" fill="#1d2236" stroke="none"/>
+        <g stroke="rgba(47,240,192,.18)" stroke-width="2"><path d="M0 40 H300 M0 80 H300 M0 120 H300 M0 160 H300 M40 0 V190 M80 0 V190 M120 0 V190 M160 0 V190 M200 0 V190 M240 0 V190 M280 0 V190"/></g>
+        <!-- track and tunnel -->
+        <path d="M-10 60 H150 Q175 60 175 85 V200" fill="none" stroke-width="36"/>
+        <path d="M-10 60 H150 Q175 60 175 85 V200" fill="none" stroke="#2ff0c0" stroke-width="26"/>
+        <rect x="152" y="110" width="46" height="50" rx="4" fill="#3a4466"/><path d="M158 160 Q175 140 192 160Z" fill="#0a0614" stroke="none"/>
+        <g stroke="none" fill="rgba(255,210,63,.6)"><path d="M156 114 h6 l-6 10Z M168 114 h6 l-14 24 v-10Z M180 114 h6 l-26 44 v-10Z M192 114 h4 l-34 46 h-6Z"/></g>
+        <!-- brick wall -->
+        <rect x="236" y="20" width="18" height="120" rx="3" fill="#c0503a"/><path d="M236 50 H254 M236 80 H254 M236 110 H254" stroke="#e8d6c0" stroke-width="2.5"/>
+        <!-- bugs -->
+        <g stroke-width="3"><ellipse cx="22" cy="60" rx="10" ry="8" fill="#e04848"/><ellipse cx="58" cy="60" rx="11" ry="9" fill="#ffd23f"/><ellipse cx="96" cy="60" rx="11" ry="9" fill="#ff7ac0"/><ellipse cx="136" cy="62" rx="12" ry="9" fill="#4fbf4a"/></g>
+        <!-- a chem bot: pedestal, legs, body, head, flask -->
+        <g stroke-width="3.5"><ellipse cx="70" cy="160" rx="22" ry="7" fill="#5a8a3a"/><path d="M63 156 V140 M77 156 V140" stroke-width="6"/><rect x="58" y="112" width="26" height="28" rx="8" fill="#e8eef2"/><rect x="60" y="90" width="22" height="20" rx="7" fill="#e8eef2"/><rect x="71" y="95" width="11" height="8" rx="3" fill="#2a1450"/><circle cx="77" cy="99" r="2" fill="#7ff6ff" stroke="none"/>
+          <path d="M84 122 L98 116" stroke-width="5"/><path d="M98 104 v6 l-7 12 q-1 4 4 4 h10 q5 0 4 -4 l-7 -12 v-6Z" fill="#8ae04a"/></g>
+        <!-- a rivet bot taking aim -->
+        <g stroke-width="3.5"><ellipse cx="128" cy="168" rx="22" ry="7" fill="#1f7fb0"/><path d="M121 164 V148 M135 164 V148" stroke-width="6"/><rect x="116" y="120" width="26" height="28" rx="8" fill="#3ec1ff"/><rect x="118" y="98" width="22" height="20" rx="7" fill="#e8e8f2"/><rect x="129" y="103" width="11" height="8" rx="3" fill="#2a1450"/><circle cx="135" cy="107" r="2" fill="#7ff6ff" stroke="none"/>
+          <rect x="138" y="124" width="26" height="9" rx="3" fill="#c8c8d8"/></g>
+        <g stroke="none" fill="#ffd23f"><circle cx="168" cy="122" r="4"/><circle cx="174" cy="114" r="3"/></g>
+      </svg>
+      <div class="body">
+        <h2>Debug Defense</h2>
+        <p>The advanced cut of the original Debug Defense. 25 little standing robots with an upgrade tree inspector, 7 maps with walls, tunnels and twin tracks, up to 25× speed and retry from the last round.</p>
+        <div class="tags"><span>tower defense</span><span>25 robots</span><span>7 maps</span></div>
+        <div class="row"><span class="prog mono" id="prog-advbug"></span><span class="play" id="play-advbug">Play</span></div>
+      </div>
+    </a>
+
+    <!-- games[6]: advanced.war -->
+    <a class="game" id="game-advanced" href="advancedwar/">
+      <span class="idx mono">[6]</span>
+      <svg class="art" viewBox="0 0 300 190" role="img" aria-label="A castle with a farm in front of it, crates of gold on the ground, and troops marching toward a crystal tower" stroke="#2a1450" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+        <defs><linearGradient id="awsky" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6fd0ff"/><stop offset=".55" stop-color="#ffd27a"/><stop offset="1" stop-color="#2a1060"/></linearGradient></defs>
+        <rect width="300" height="190" fill="url(#awsky)" stroke="none"/>
+        <g fill="#fff" stroke-width="3" opacity=".9"><path d="M40 40 a12 12 0 0 1 22 -6 a10 10 0 0 1 18 6 a8 8 0 0 1 0 14 H42 a8 8 0 0 1 -2 -14Z"/></g>
+        <path d="M0 134 H300 V190 H0Z" fill="#5cc84c"/><path d="M0 134 H300"/>
+        <!-- castle -->
+        <rect x="-6" y="62" width="58" height="72" rx="3" fill="#b9b5cc"/><path d="M-6 62 V52 H6 V62 M14 62 V52 H26 V62 M34 62 V52 H46 V62" fill="#b9b5cc" stroke-width="4"/>
+        <rect x="14" y="104" width="20" height="30" rx="10" fill="#5a3a2a" stroke-width="4"/><path d="M26 52 V30 L46 36 L26 42" fill="#3ec1ff" stroke-width="4"/>
+        <!-- farm: barn, wheat, silo -->
+        <rect x="10" y="152" width="96" height="16" rx="7" fill="#8a5a2a" stroke-width="4"/>
+        <rect x="14" y="128" width="26" height="26" rx="2" fill="#c0392b" stroke-width="4"/><path d="M10 130 L27 114 L44 130Z" fill="#e8b730" stroke-width="4"/>
+        <rect x="88" y="116" width="14" height="38" rx="4" fill="#ffd23f" stroke-width="4"/><path d="M88 118 A7 7 0 0 1 102 118" fill="#ffb300" stroke-width="4"/>
+        <g stroke-width="3"><path d="M52 152 V138 M60 152 V136 M68 152 V138 M76 152 V136"/><g fill="#e8b730"><ellipse cx="52" cy="135" rx="3" ry="6"/><ellipse cx="60" cy="133" rx="3" ry="6"/><ellipse cx="68" cy="135" rx="3" ry="6"/><ellipse cx="76" cy="133" rx="3" ry="6"/></g></g>
+        <!-- crates -->
+        <g stroke-width="3.5"><rect x="114" y="160" width="20" height="16" rx="3" fill="#c9925a"/><rect x="117" y="165" width="14" height="4" fill="#e8b730" stroke="none"/><rect x="140" y="166" width="20" height="16" rx="3" fill="#ffb300"/><rect x="143" y="171" width="14" height="4" fill="#ffd23f" stroke="none"/></g>
+        <g stroke="none" fill="#fff3a0"><path d="M150 150 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2Z"/></g>
+        <!-- troops: a veteran with chevrons -->
+        <g><path d="M118 134 L114 120 M126 134 L130 120" stroke-width="4"/><rect x="112" y="100" width="20" height="22" rx="6" fill="#3ec1ff" stroke-width="3.5"/><circle cx="122" cy="92" r="8" fill="#f2c69a" stroke-width="3.5"/><path d="M114 89 A8 8 0 0 1 130 89" fill="#b9bec8" stroke-width="3"/><path d="M130 106 L148 92" stroke-width="4"/><path d="M146 92 H156" stroke="#e6edf5" stroke-width="4"/>
+          <path d="M116 78 L122 73 L128 78 M116 72 L122 67 L128 72" fill="none" stroke="#ffd23f" stroke-width="3"/></g>
+        <!-- crystal tower -->
+        <path d="M270 134 L250 84 L270 30 L290 84Z" fill="#7a5ac8"/><path d="M270 30 L274 84 L270 134" fill="none" stroke="#c9a8ff" stroke-width="3"/>
+        <g><path d="M222 134 L218 120 M230 134 L234 120" stroke-width="4"/><rect x="216" y="100" width="20" height="22" rx="6" fill="#ff5f6f" stroke-width="3.5"/><circle cx="226" cy="92" r="9" fill="rgba(200,230,255,.6)" stroke-width="3.5"/><path d="M216 108 L196 98" stroke="#2a1a4a" stroke-width="7"/></g>
+        <g stroke="none" fill="#ffd23f"><circle cx="176" cy="96" r="4"/><circle cx="182" cy="104" r="3"/><circle cx="172" cy="106" r="2.5"/></g>
+      </svg>
+      <div class="body">
+        <h2>Epoch War</h2>
+        <p>The advanced cut of the original Epoch War. Farms with upgrade paths, a doctrine to pick, a new boon every time you evolve, veteran troops and a lot more going on.</p>
+        <div class="tags"><span>strategy</span><span>farms</span><span>roguelite boons</span></div>
+        <div class="row"><span class="prog mono" id="prog-advanced"></span><span class="play" id="play-advanced">Play</span></div>
+      </div>
+    </a>
+
+    <!-- games[7]: the ArrayList clicker.  It lives in its own folder; if you name that folder something else, change this href. -->
+    <a class="game" id="game-clicker" href="clicker/">
+      <span class="idx mono">[7]</span>
+      <svg class="art" viewBox="0 0 300 190" role="img" aria-label="A smiling pink cube above a row of array cells" stroke="#2a1450" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+        <rect width="300" height="190" fill="#a06bff" stroke="none"/>
+        <circle cx="40" cy="30" r="3" fill="#fff" stroke="none" opacity=".5"/><circle cx="262" cy="46" r="3" fill="#fff" stroke="none" opacity=".5"/><circle cx="230" cy="20" r="2" fill="#fff" stroke="none" opacity=".5"/>
+        <rect x="104" y="18" width="92" height="88" rx="26" fill="#ff5fa2"/>
+        <path d="M120 32 h26" stroke="#fff" stroke-width="7" opacity=".75"/>
+        <circle cx="132" cy="58" r="12" fill="#fff"/><circle cx="168" cy="58" r="12" fill="#fff"/>
+        <circle cx="135" cy="60" r="5.5" fill="#2a1450" stroke="none"/><circle cx="171" cy="60" r="5.5" fill="#2a1450" stroke="none"/>
+        <ellipse cx="118" cy="82" rx="8" ry="5" fill="#ffb3d6" stroke="none"/><ellipse cx="182" cy="82" rx="8" ry="5" fill="#ffb3d6" stroke="none"/>
+        <path d="M137 84 Q150 98 163 84 Z" fill="#8a1748"/>
+        <g font-family="JetBrains Mono, monospace" font-weight="800" font-size="46" fill="#fff" stroke-width="6" paint-order="stroke"><text x="6" y="164" stroke="#2a1450">[</text><text x="268" y="164" stroke="#2a1450">]</text></g>
+        <g><rect x="38" y="120" width="40" height="50" rx="11" fill="#ffd23f"/><rect x="84" y="120" width="40" height="50" rx="11" fill="#5df0bd"/><rect x="130" y="120" width="40" height="50" rx="11" fill="#6fd1ff"/><rect x="176" y="120" width="40" height="50" rx="11" fill="#ffa866"/><rect x="222" y="120" width="40" height="50" rx="11" fill="#c4a0ff" opacity=".55" stroke-dasharray="7 7"/></g>
+        <g font-size="25" text-anchor="middle" stroke="none"><text x="58" y="154">😀</text><text x="104" y="154">😎</text><text x="150" y="154">🤖</text><text x="196" y="154">👾</text></g>
+        <g font-family="JetBrains Mono, monospace" font-weight="800" font-size="11" fill="#2a1450" stroke="none"><text x="44" y="134">0</text><text x="90" y="134">1</text><text x="136" y="134">2</text><text x="182" y="134">3</text></g>
+      </svg>
+      <div class="body">
+        <h2>ArrayList Clicker</h2>
+        <p>Click. Grow your list. Buy absurd upgrades, hire builders, and overclock your way to the end of memory.</p>
+        <div class="tags"><span>idle</span><span>clicker</span><span>hours of upgrades</span></div>
+        <div class="row"><span class="prog mono" id="prog-clicker"></span><span class="play" id="play-clicker">Play</span></div>
+      </div>
+    </a>
+
+    <!-- games[8]: not written yet -->
+    <div class="game soon" aria-label="The next game is not written yet">
+      <span class="idx mono">[8]</span>
+      <div class="nul">null</div>
+      <p>The next game is still being written.</p>
+    </div>
+  </section>
+
+  <!-- the archive: older versions of games that have an advanced cut. Hidden until you open it. -->
+  <div class="archive">
+    <button class="archlink mono" type="button" id="archToggle" aria-expanded="false" aria-controls="archive">archive (3) ▸</button>
+    <section class="games archived" id="archive" aria-label="Archived games: the original versions" hidden>
+      <!-- archive[0]: epoch.war, the original of advanced.war -->
+      <a class="game" id="game-epoch" href="epochwar/">
+        <span class="idx mono">old[0]</span>
+        <svg class="art" viewBox="0 0 300 190" role="img" aria-label="Two bases, a stone fort and a futuristic tower, with troops clashing in the middle" stroke="#2a1450" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+          <defs><linearGradient id="ewsky" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffb36b"/><stop offset=".5" stop-color="#9fb4cc"/><stop offset="1" stop-color="#5a2470"/></linearGradient></defs>
+          <rect width="300" height="190" fill="url(#ewsky)" stroke="none"/>
+          <path d="M0 160 H300 V190 H0Z" fill="#7a6a5a"/><path d="M0 160 H300"/>
+          <!-- stone fort -->
+          <path d="M-10 160 C-4 100 40 96 64 160Z" fill="#9a8a7a"/><rect x="30" y="70" width="20" height="90" rx="3" fill="#8a6a4a"/><path d="M40 70 V46 L60 52 L40 58" fill="#3ec1ff" stroke-width="4"/>
+          <rect x="44" y="98" width="22" height="7" rx="2" fill="#7a5235" stroke-width="3"/><path d="M50 98 L62 82" stroke-width="4"/><circle cx="63" cy="80" r="4" fill="#8a86a3" stroke-width="3"/>
+          <!-- future tower -->
+          <path d="M310 160 L292 70 L262 70 L246 160Z" fill="#2a1a5e"/><path d="M268 90 H290 M266 110 H294 M262 130 H298" stroke="#ff5f6f" stroke-width="3"/><ellipse cx="278" cy="62" rx="18" ry="5" fill="none" stroke="#ff5f6f" stroke-width="3"/>
+          <rect x="232" y="96" width="26" height="9" rx="4" fill="#e9f1ff" stroke-width="3"/><rect x="226" y="98" width="8" height="5" rx="2" fill="#a06bff" stroke="none"/>
+          <path d="M228 100 H90" stroke="#c9a8ff" stroke-width="3" stroke-dasharray="2 8" opacity=".9"/>
+          <!-- clash -->
+          <g><path d="M112 160 L108 146 M120 160 L124 146" stroke-width="4"/><rect x="106" y="126" width="20" height="22" rx="6" fill="#3ec1ff" stroke-width="3.5"/><circle cx="116" cy="118" r="8" fill="#f2c69a" stroke-width="3.5"/><path d="M108 115 A8 8 0 0 1 124 115" fill="#5a3a2a" stroke-width="3"/><path d="M124 132 L138 118" stroke-width="4"/><circle cx="140" cy="116" r="6" fill="#7a5235" stroke-width="3"/></g>
+          <g><path d="M186 160 L182 146 M194 160 L198 146" stroke-width="4"/><rect x="180" y="126" width="20" height="22" rx="6" fill="#e9f1ff" stroke-width="3.5"/><circle cx="190" cy="118" r="9" fill="#e9f1ff" stroke-width="3.5"/><rect x="180" y="114" width="10" height="5" rx="2" fill="#ff5f6f" stroke-width="2"/><path d="M180 130 L160 112" stroke="#ff5f6f" stroke-width="6"/></g>
+          <g stroke="none" fill="#ffd23f"><circle cx="150" cy="114" r="4"/><circle cx="156" cy="122" r="3"/><circle cx="146" cy="124" r="2.5"/></g>
+        </svg>
+        <div class="body">
+          <h2>Epoch War Classic</h2>
+          <p>Base defense through eight ages, from clubs to black holes. Train troops, build turrets, upgrade your army and flatten the enemy base.</p>
+          <div class="tags"><span>strategy</span><span>base defense</span><span>8 ages</span></div>
+          <div class="row"><span class="prog mono" id="prog-epoch"></span><span class="play" id="play-epoch">Play</span></div>
+        </div>
+      </a>
+
+      <!-- archive[1]: de.bug, the original of advanced.bug -->
+      <a class="game" id="game-debug" href="debug/">
+        <span class="idx mono">old[1]</span>
+        <svg class="art" viewBox="0 0 300 190" role="img" aria-label="Robots guarding a winding circuit-board track while a line of bugs crawls along it" stroke="#2a1450" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+          <rect width="300" height="190" fill="#2f8f5a" stroke="none"/>
+          <g fill="#287a4d" stroke="none"><rect x="0" y="0" width="38" height="38"/><rect x="76" y="0" width="38" height="38"/><rect x="152" y="0" width="38" height="38"/><rect x="228" y="0" width="38" height="38"/><rect x="38" y="38" width="38" height="38"/><rect x="114" y="38" width="38" height="38"/><rect x="190" y="38" width="38" height="38"/><rect x="266" y="38" width="38" height="38"/><rect x="0" y="76" width="38" height="38"/><rect x="76" y="76" width="38" height="38"/><rect x="152" y="76" width="38" height="38"/><rect x="228" y="76" width="38" height="38"/><rect x="38" y="114" width="38" height="38"/><rect x="114" y="114" width="38" height="38"/><rect x="190" y="114" width="38" height="38"/><rect x="266" y="114" width="38" height="38"/><rect x="0" y="152" width="38" height="38"/><rect x="76" y="152" width="38" height="38"/><rect x="152" y="152" width="38" height="38"/><rect x="228" y="152" width="38" height="38"/></g>
+          <path d="M-10 50 H110 Q130 50 130 70 V120 Q130 140 150 140 H310" fill="none" stroke-width="34"/>
+          <path d="M-10 50 H110 Q130 50 130 70 V120 Q130 140 150 140 H310" fill="none" stroke="#d9a34a" stroke-width="24"/>
+          <!-- bugs -->
+          <g stroke-width="3"><ellipse cx="40" cy="50" rx="10" ry="8" fill="#e04848"/><ellipse cx="75" cy="50" rx="11" ry="9" fill="#3ec1ff"/><ellipse cx="130" cy="96" rx="11" ry="9" fill="#4fbf4a"/><ellipse cx="200" cy="140" rx="12" ry="9" fill="#ffd23f"/><ellipse cx="250" cy="140" rx="12" ry="9" fill="#ff7ac0"/></g>
+          <!-- robots -->
+          <g stroke-width="4"><rect x="62" y="84" width="34" height="34" rx="10" fill="#3ec1ff"/><rect x="74" y="92" width="14" height="18" rx="4" fill="#2a1450"/><path d="M96 101 H112" stroke-width="5"/><path d="M110 97 L120 101 L110 105Z" fill="#ffd23f" stroke-width="3"/></g>
+          <g stroke-width="4"><rect x="168" y="78" width="34" height="34" rx="10" fill="#ff5fa2"/><rect x="180" y="86" width="14" height="18" rx="4" fill="#2a1450"/><path d="M185 70 V78 M185 112 V120 M160 95 H168 M202 95 H210 M166 76 L172 82 M204 76 L198 82" stroke-width="4"/></g>
+          <g stroke-width="4"><rect x="232" y="82" width="34" height="34" rx="10" fill="#2ee6a6"/><rect x="244" y="90" width="14" height="18" rx="4" fill="#2a1450"/><path d="M249 116 V128" stroke-width="5"/></g>
+          <g stroke="none" fill="#fff"><circle cx="122" cy="74" r="3"/><circle cx="114" cy="82" r="2"/><circle cx="210" cy="122" r="3"/></g>
+        </svg>
+        <div class="body">
+          <h2>Debug Defense Classic</h2>
+          <p>Robot tower defense. 21 bots with three upgrade paths each against swarms of bugs that pop into smaller bugs, plus camo, regrow, armor and giant hives.</p>
+          <div class="tags"><span>tower defense</span><span>21 robots</span><span>freeplay</span></div>
+          <div class="row"><span class="prog mono" id="prog-debug"></span><span class="play" id="play-debug">Play</span></div>
+        </div>
+      </a>
+
+      <!-- archive[2]: Stack Smash, the original of advanced.smash -->
+      <a class="game" id="game-smash" href="stacksmash/">
+        <span class="idx mono">old[2]</span>
+        <svg class="art" viewBox="0 0 300 190" role="img" aria-label="A pink ball in a slingshot aiming at a tower with a bug on top" stroke="#2a1450" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+          <defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#dff6ff"/></linearGradient></defs>
+          <rect width="300" height="190" fill="url(#sk)" stroke="none"/>
+          <circle cx="252" cy="34" r="17" fill="#fff3a0"/>
+          <path d="M0 150 Q70 110 150 140 T300 128 V190 H0Z" fill="#9be07f" stroke="none"/>
+          <path d="M0 168 H300 V190 H0Z" fill="#8a5a32"/><path d="M0 168 H300" stroke="#5cc84c" stroke-width="9"/><path d="M0 168 H300"/>
+          <path d="M62 168 V138 M62 138 L46 116 M62 138 L80 118" fill="none" stroke="#2a1450" stroke-width="14"/><path d="M62 168 V138 M62 138 L46 116 M62 138 L80 118" fill="none" stroke="#a06a35" stroke-width="7"/>
+          <path d="M68 122 Q120 22 200 78" fill="none" stroke-dasharray="2 12" stroke-width="7"/>
+          <circle cx="62" cy="110" r="21" fill="#ff5fa2"/>
+          <ellipse cx="53" cy="100" rx="7" ry="3.5" fill="#fff" stroke="none" opacity=".7" transform="rotate(-35 53 100)"/>
+          <circle cx="54" cy="108" r="6.5" fill="#fff" stroke-width="3"/><circle cx="71" cy="108" r="6.5" fill="#fff" stroke-width="3"/><circle cx="56" cy="109" r="3" fill="#2a1450" stroke="none"/><circle cx="73" cy="109" r="3" fill="#2a1450" stroke="none"/>
+          <path d="M54 119 Q63 126 72 119" fill="none" stroke-width="4"/>
+          <path d="M46 99 L58 103 M78 99 L66 103" fill="none" stroke-width="4"/>
+          <rect x="206" y="118" width="14" height="50" rx="3" fill="#e0a860"/><rect x="252" y="118" width="14" height="50" rx="3" fill="#e0a860"/>
+          <rect x="198" y="104" width="76" height="14" rx="4" fill="#b9b5cc"/>
+          <rect x="222" y="132" width="26" height="36" rx="3" fill="#aaecff" fill-opacity=".75"/>
+          <path d="M226 66 L222 52 M244 66 L248 52" fill="none" stroke-width="4"/><circle cx="222" cy="51" r="4" fill="#ff5fa2" stroke-width="3"/><circle cx="248" cy="51" r="4" fill="#ff5fa2" stroke-width="3"/>
+          <circle cx="236" cy="86" r="22" fill="#7bd96b"/><ellipse cx="236" cy="94" rx="14" ry="9" fill="#b6f0a8" stroke="none"/>
+          <circle cx="228" cy="82" r="7" fill="#fff" stroke-width="3"/><circle cx="244" cy="82" r="7" fill="#fff" stroke-width="3"/><circle cx="230" cy="84" r="3" fill="#2a1450" stroke="none"/><circle cx="246" cy="84" r="3" fill="#2a1450" stroke="none"/>
+          <path d="M229 95 Q236 100 243 95" fill="none" stroke-width="4"/>
+        </svg>
+        <div class="body">
+          <h2>Stack Smash Classic</h2>
+          <p>Fling commits from a slingshot, topple wobbly fortresses and squash every bug. 36 levels on a winding road.</p>
+          <div class="tags"><span>physics</span><span>slingshot</span><span>36 levels</span></div>
+          <div class="row"><span class="prog mono" id="prog-smash"></span><span class="play" id="play-smash">Play</span></div>
+        </div>
+      </a>
+
+    </section>
+  </div>
+
+  <footer>
+    <div class="credits">
+      <span>made with ☕ by <b>HardstylesDev</b></span>
+      <a class="clink" href="https://github.com/HardstylesDev" target="_blank" rel="noopener noreferrer">🐙 GitHub</a>
+      <button class="clink" type="button" id="discord" title="Click to copy my Discord username">💬 Discord @arraylist</button>
+    </div>
+    <p class="note">Each game keeps its own save in your browser, so one never touches the other.</p>
+  </footer>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---- the scene behind everything: a sunburst behind the logo, clouds, a tropical sea and palm islands, with a cameo from every game.
+  // It's also a toy box: click the Craftwars crew, the pirate, the sun, clouds, birds, bugs, the slingshot, Skull Bot, the volcano, the blimp...
+  // 30 fps, paused while the tab is hidden; with reduced motion it only animates for a few seconds after a click.
+  (function () {
+    var cv = document.getElementById('scene'); if (!cv || !cv.getContext) return;
+    var c = cv.getContext('2d'), W = 0, H = 0, D = 1, t = 0, last = 0, INK = '#2a1450', PI = Math.PI, awake = 0;
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var logo = document.querySelector('.logo'), logoTop = 0;
+    function rnd(a, b) { return a + Math.random() * (b - a); }
+    function pick(a) { return a[(Math.random() * a.length) | 0]; }
+    var clouds = []; for (var i = 0; i < 8; i++) clouds.push({ x: Math.random(), y: rnd(0.06, 0.5), s: rnd(0.6, 1.35), v: rnd(0.004, 0.011), rain: -9 });
+    var stars = []; for (i = 0; i < 18; i++) stars.push({ x: Math.random(), y: rnd(0.04, 0.55), p: rnd(0, 6) });
+    var birds = [0, 1, 2, 3].map(function (n) { return { i: n, loop: -9 }; });
+    var bugs = [0, 1, 2].map(function (n) { return { u: n * 0.33, dead: -9, col: ['#4fc06a', '#ffd23f', '#ff7ac0'][n] }; });
+    var P = [], hits = [], rot = 0;
+    var S = { fire: -9, w: 0, shot: null, down: -9, flinch: -9, poke: 0, bubble: '', bubT: -9, wrench: -9, ow: -9, spin: -9, sunN: 0, party: false, erupt: -9, honk: -9, fishT: -9, commit: -9, skull: -9, autoNext: 3 };
+    // a tiny synth (only ever starts after a click)
+    var AC = null;
+    function snd(f, d, type, v, slide, delay) {
+      try {
+        if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+        var t0 = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
+        o.type = type || 'square'; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t0 + d);
+        g.gain.setValueAtTime(v || 0.04, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + d + 0.02);
+      } catch (e) { /* no audio */ }
+    }
+    function pop(x, y, text, col, size) { P.push({ k: 'text', x: x, y: y, vx: 0, vy: -45, life: 1.3, t: 0, text: text, col: col || '#fff', s: size || 22 }); }
+    function burst(x, y, n, cols, spd, kind) { for (var i = 0; i < n; i++) { var a = Math.random() * 6.28, v = spd * (0.4 + Math.random()); P.push({ k: kind || 'conf', x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - spd * 0.6, life: 1 + Math.random(), t: 0, col: cols[i % cols.length], r: 3 + Math.random() * 4, a: Math.random() * 6 }); } }
+    function splash(x, y, big) {
+      for (var i = 0; i < (big ? 18 : 10); i++) P.push({ k: 'drop', x: x + rnd(-8, 8), y: y, vx: rnd(-90, 90), vy: -rnd(120, big ? 320 : 220), life: 1.4, t: 0, r: rnd(2.5, 5), floor: y });
+      P.push({ k: 'ring', x: x, y: y, life: 0.8, t: 0, r: big ? 50 : 30 });
+      snd(big ? 300 : 500, 0.25, 'sine', 0.05, 0.4);
+    }
+    function size() {
+      D = Math.min(window.devicePixelRatio || 1, 1.5); W = window.innerWidth; H = window.innerHeight;
+      cv.width = Math.round(W * D); cv.height = Math.round(H * D); c.setTransform(D, 0, 0, D, 0, 0);
+      var r = logo.getBoundingClientRect(); logoTop = r.top + window.scrollY + r.height / 2;
+    }
+    function hit(id, x, y, r, data) { hits.push({ id: id, x: x, y: y, r: r, data: data }); }
+    function ink(w) { c.lineWidth = w; c.strokeStyle = INK; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke(); }
+    function cloud(x, y, s, grey) {
+      var b = [[0, 0, 1], [0.9, 0.15, 0.75], [-0.9, 0.2, 0.65], [0.3, -0.45, 0.72], [-0.35, -0.3, 0.6]];
+      c.beginPath(); b.forEach(function (q) { c.moveTo(x + q[0] * s + q[2] * s, y + q[1] * s); c.arc(x + q[0] * s, y + q[1] * s, q[2] * s, 0, 6.3); }); ink(Math.max(3, s * 0.16));
+      c.fillStyle = grey ? '#9aa3b8' : '#e4ecf8'; c.fill();
+      c.beginPath(); b.forEach(function (q) { c.moveTo(x + q[0] * s + q[2] * s, y + q[1] * s - s * 0.12); c.arc(x + q[0] * s, y + q[1] * s - s * 0.12, q[2] * s * 0.92, 0, 6.3); }); c.fillStyle = grey ? '#c4cad8' : '#ffffff'; c.fill();
+    }
+    function palm(x, y, h, lean, seed) {
+      var sw = Math.sin(t * 1.3 + seed) * h * 0.04, tx = x + lean * h + sw, ty = y - h, mx = x + lean * h * 0.2, my = y - h * 0.55, L = h * 0.5;
+      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx, my, tx, ty); c.lineWidth = h * 0.09 + 4; c.strokeStyle = INK; c.lineCap = 'round'; c.stroke();
+      c.lineWidth = h * 0.09; c.strokeStyle = '#b07a45'; c.stroke();
+      c.setLineDash([2, h * 0.08]); c.lineCap = 'butt'; c.strokeStyle = '#7a4f28'; c.stroke(); c.setLineDash([]);
+      for (var i = 0; i < 7; i++) {
+        var a = i / 6 * PI, dx = Math.cos(a), up = Math.sin(a), w = Math.sin(t * 2 + seed + i) * 0.05 + sw / h;
+        var px = tx + (dx + w) * L, py = ty - up * L * 0.3 + (1 - up) * L * 0.5 + L * 0.12;
+        c.beginPath(); c.moveTo(tx, ty); c.quadraticCurveTo(tx + dx * L * 0.45, ty - L * 0.38 - up * L * 0.25, px, py); c.quadraticCurveTo(tx + dx * L * 0.55, ty - L * 0.08, tx, ty + L * 0.02);
+        c.fillStyle = i % 2 ? '#3fae5a' : '#5cc86a'; c.fill(); ink(2.5);
+      }
+      c.fillStyle = '#8a5a30'; [[-0.06, 0.05], [0.05, 0.06], [0, 0.1]].forEach(function (o) { c.beginPath(); c.arc(tx + o[0] * h, ty + o[1] * h, h * 0.04, 0, 6.3); c.fill(); ink(2); });
+    }
+    function isleTop(x, cx0, w, y, h) { var k = (x - cx0) / (w / 2); return y - h * Math.max(0, 1 - k * k) * 0.95; }
+    function isle(x, y, w, h, palms, seed) {
+      c.beginPath(); c.ellipse(x, y, w * 0.6, h * 0.35, 0, 0, 6.3); c.fillStyle = 'rgba(255,255,255,0.75)'; c.fill();
+      c.beginPath(); c.moveTo(x - w / 2, y); c.quadraticCurveTo(x - w * 0.2, y - h, x, y - h); c.quadraticCurveTo(x + w * 0.2, y - h, x + w / 2, y); c.closePath();
+      var g = c.createLinearGradient(0, y - h, 0, y); g.addColorStop(0, '#fbe6b0'); g.addColorStop(1, '#e9c47e'); c.fillStyle = g; c.fill(); ink(3);
+      for (var i = 0; i < palms; i++) { var u = (i - (palms - 1) / 2) * 0.28; palm(x + u * w, y - h * (1 - Math.abs(u) * 1.2) + 2, w * (0.55 + (i % 2) * 0.15), u * 0.6 + 0.08, seed + i * 2); }
+    }
+    // the Craftwars crew: big round heads, googly eyes
+    function kid(x, y, s, skin, suit, cape, extra) {
+      if (cape) { c.beginPath(); c.moveTo(x - s * 0.1, y - s * 0.7); c.quadraticCurveTo(x - s * 0.5, y - s * 0.5, x - s * 0.44, y - s * 0.05); c.lineTo(x - s * 0.06, y - s * 0.12); c.closePath(); c.fillStyle = cape; c.fill(); ink(2); }
+      c.beginPath(); c.ellipse(x, y - s * 0.38, s * 0.33, s * 0.33, 0, 0, 6.3); c.fillStyle = suit; c.fill(); ink(2.5);
+      if (extra === 'diaper') { c.save(); c.beginPath(); c.ellipse(x, y - s * 0.38, s * 0.33, s * 0.33, 0, 0, 6.3); c.clip(); c.fillStyle = '#fff'; c.fillRect(x - s * 0.4, y - s * 0.3, s * 0.8, s * 0.3); c.restore(); c.beginPath(); c.ellipse(x, y - s * 0.38, s * 0.33, s * 0.33, 0, 0, 6.3); ink(2.5); }
+      c.beginPath(); c.arc(x + s * 0.02, y - s, s * 0.36, 0, 6.3); c.fillStyle = skin; c.fill(); ink(2.5);
+      if (extra === 'diaper') { c.beginPath(); c.moveTo(x, y - s * 1.36); c.quadraticCurveTo(x + s * 0.1, y - s * 1.55, x + s * 0.12, y - s * 1.42); ink(1.8); }
+      [0.06, 0.25].forEach(function (ex) { c.beginPath(); c.ellipse(x + ex * s, y - s * 1.05, s * 0.11, s * 0.13, 0, 0, 6.3); c.fillStyle = '#fff'; c.fill(); ink(1.6); c.beginPath(); c.arc(x + ex * s + s * 0.04, y - s * 1.05, s * 0.045, 0, 6.3); c.fillStyle = INK; c.fill(); });
+    }
+    function blaster(x, y, s, recoil) {
+      c.save(); c.translate(x - recoil * s * 0.2, y); c.rotate(-0.45);
+      c.beginPath(); c.rect(-s * 0.2, -s * 0.16, s * 0.95, s * 0.32); c.fillStyle = '#ff8ac0'; c.fill(); ink(2.5);
+      c.fillStyle = '#ffd23f'; c.fillRect(s * 0.05, -s * 0.16, s * 0.08, s * 0.32); c.fillRect(s * 0.25, -s * 0.16, s * 0.08, s * 0.32);
+      c.beginPath(); c.moveTo(s * 0.72, -s * 0.15); c.lineTo(s * 1.05, -s * 0.24); c.lineTo(s * 1.05, s * 0.24); c.lineTo(s * 0.72, s * 0.15); c.closePath(); c.fillStyle = '#4a4a5e'; c.fill(); ink(2.5);
+      if (recoil > 0.6) { c.beginPath(); c.arc(s * 1.15, 0, s * 0.3 * recoil, 0, 6.3); c.fillStyle = '#fff3a0'; c.fill(); }
+      c.restore();
+    }
+    function pirate(x, y, s, lean) {
+      c.save(); c.translate(x, y); c.rotate(lean);
+      c.beginPath(); c.rect(-s * 0.32, -s * 0.85, s * 0.64, s * 0.55); c.fillStyle = '#ff5f6f'; c.fill(); ink(2.5);
+      c.beginPath(); c.rect(-s * 0.3, -s * 1.38, s * 0.6, s * 0.48); c.fillStyle = '#ff7a88'; c.fill(); ink(2.5);
+      c.fillStyle = '#1d1236'; c.fillRect(-s * 0.22, -s * 1.3, s * 0.44, s * 0.3); c.fillStyle = '#ff6b6b'; c.fillRect(-s * 0.15, -s * 1.2, s * 0.08, s * 0.1);
+      c.fillStyle = '#111'; c.beginPath(); c.arc(s * 0.1, -s * 1.15, s * 0.08, 0, 6.3); c.fill();
+      c.beginPath(); c.moveTo(-s * 0.32, -s * 1.3); c.quadraticCurveTo(0, -s * 1.6, s * 0.32, -s * 1.3); c.closePath(); c.fillStyle = '#ff3b4e'; c.fill(); ink(2);
+      c.fillStyle = '#4a4a5e'; c.fillRect(-s * 0.2, -s * 0.3, s * 0.12, s * 0.3); c.fillRect(s * 0.08, -s * 0.3, s * 0.12, s * 0.3);
+      c.restore();
+    }
+    function raft(x, y, w, s) {
+      c.beginPath(); c.moveTo(x - w / 2, y); c.lineTo(x + w / 2, y); c.lineTo(x + w / 2 + s * 0.25, y - s * 0.22); c.lineTo(x - w / 2 + s * 0.25, y - s * 0.22); c.closePath(); c.fillStyle = '#f0c27e'; c.fill(); ink(2.5);
+      c.beginPath(); c.rect(x - w / 2, y, w, s * 0.28); c.fillStyle = '#d8a05a'; c.fill(); ink(2.5);
+      c.beginPath(); c.ellipse(x, y + s * 0.3, w * 0.6, s * 0.1, 0, 0, 6.3); c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.stroke();
+    }
+    function bubble(x, y, text) {
+      c.font = '600 15px Fredoka, sans-serif'; var w = c.measureText(text).width + 20, h = 28, bx = Math.min(Math.max(6, x - w / 2), W - w - 6), by = y - h - 12;
+      c.beginPath(); c.moveTo(bx + 12, by); c.arcTo(bx + w, by, bx + w, by + h, 12); c.arcTo(bx + w, by + h, bx, by + h, 12); c.arcTo(bx, by + h, bx, by, 12); c.arcTo(bx, by, bx + w, by, 12); c.closePath(); c.fillStyle = '#fff8e8'; c.fill(); ink(3);
+      c.beginPath(); c.moveTo(x - 7, by + h); c.lineTo(x, by + h + 10); c.lineTo(x + 7, by + h); c.fillStyle = '#fff8e8'; c.fill();
+      c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, bx + w / 2, by + h / 2 + 1);
+    }
+    function bug(x, y, r, col, squash) {
+      c.save(); c.translate(x, y); c.scale(1 + squash * 0.8, 1 - squash * 0.75);
+      c.beginPath(); c.moveTo(-r * 0.3, -r * 0.8); c.lineTo(-r * 0.6, -r * 1.5); c.moveTo(r * 0.3, -r * 0.8); c.lineTo(r * 0.6, -r * 1.5); ink(1.5);
+      c.beginPath(); c.arc(0, 0, r, 0, 6.3); c.fillStyle = col; c.fill(); ink(2);
+      if (squash < 0.5) { [-0.35, 0.35].forEach(function (ex) { c.beginPath(); c.arc(ex * r, -r * 0.15, r * 0.3, 0, 6.3); c.fillStyle = '#fff'; c.fill(); ink(1); c.beginPath(); c.arc(ex * r, -r * 0.12, r * 0.13, 0, 6.3); c.fillStyle = INK; c.fill(); }); }
+      c.restore();
+    }
+    function step(dt) {
+      for (var i = P.length - 1; i >= 0; i--) {
+        var p = P[i]; p.t += dt; if (p.t > p.life) { P.splice(i, 1); continue; }
+        if (p.k === 'text') { p.y += p.vy * dt; p.vy *= 0.97; }
+        else if (p.k === 'ring') { }
+        else { p.vy += (p.k === 'smoke' ? -30 : p.k === 'rain' ? 300 : 500) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a = (p.a || 0) + dt * 8; if (p.floor && p.y > p.floor && p.vy > 0) p.t = p.life; }
+      }
+    }
+    function drawParts() {
+      P.forEach(function (p) {
+        var k = p.t / p.life, a = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1; c.globalAlpha = Math.max(0, a);
+        if (p.k === 'text') { c.font = '400 ' + p.s + 'px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = Math.max(4, p.s * 0.28); c.strokeStyle = INK; c.strokeText(p.text, p.x, p.y); c.fillStyle = p.col; c.fillText(p.text, p.x, p.y); }
+        else if (p.k === 'ring') { c.beginPath(); c.ellipse(p.x, p.y, p.r * (0.3 + k), p.r * (0.3 + k) * 0.3, 0, 0, 6.3); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(); }
+        else if (p.k === 'drop' || p.k === 'rain') { c.beginPath(); c.arc(p.x, p.y, p.r || 2.5, 0, 6.3); c.fillStyle = '#e8fbff'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#1f86c8'; c.stroke(); }
+        else if (p.k === 'smoke') { c.beginPath(); c.arc(p.x, p.y, p.r * (1 + k * 2), 0, 6.3); c.fillStyle = p.col; c.fill(); }
+        else { c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.fillStyle = p.col; if (p.k === 'lava') { c.beginPath(); c.arc(0, 0, p.r * 1.4, 0, 6.3); c.fill(); ink(2); } else if (p.k === 'feather') { c.beginPath(); c.ellipse(0, 0, p.r * 1.6, p.r * 0.5, 0, 0, 6.3); c.fill(); ink(1.2); } else c.fillRect(-p.r, -p.r * 0.6, p.r * 2, p.r * 1.2); c.restore(); }
+      });
+      c.globalAlpha = 1;
+    }
+    function frame(now) {
+      if (!still || now < awake) requestAnimationFrame(frame);
+      if (document.hidden) return;
+      if (now - last < 32 && !still) return;
+      var dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; t += dt; step(dt); hits = [];
+      var sy = window.scrollY, u = Math.min(W, H) / 100, hz = H * 0.66, i;
+      // sky
+      var g = c.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, '#2fa9f5'); g.addColorStop(0.55, '#7fd3ff'); g.addColorStop(1, '#ffe2b8'); c.fillStyle = g; c.fillRect(0, 0, W, hz + 2);
+      // the sun sits behind the logo and scrolls away with it; click it and the rays spin (ten clicks: party rays)
+      var cx = W / 2, cy = logoTop - sy * 0.75, R = Math.max(55, Math.min(115, Math.min(W, H) * 0.13));
+      rot += dt * (0.05 + 4 * Math.exp(-(t - S.spin) * 2.5));
+      if (cy > -R * 6) {
+        var L = Math.max(W, H) * 1.3, rays = 18, cols = ['#ff5fa2', '#ffd23f', '#2ee6a6', '#3ec1ff', '#a06bff', '#ff8a3d'];
+        if (S.party) for (i = 0; i < rays; i++) {
+          var a0 = rot + i * 2 * PI / rays, a1 = a0 + PI / rays, rg = c.createRadialGradient(cx, cy, R, cx, cy, L * 0.75);
+          rg.addColorStop(0, cols[i % 6]); rg.addColorStop(1, 'rgba(255,255,255,0)'); c.globalAlpha = 0.35;
+          c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a0) * L, cy + Math.sin(a0) * L); c.lineTo(cx + Math.cos(a1) * L, cy + Math.sin(a1) * L); c.closePath(); c.fillStyle = rg; c.fill(); c.globalAlpha = 1;
+        }
+        if (!S.party) { var rg2 = c.createRadialGradient(cx, cy, R, cx, cy, L * 0.75); rg2.addColorStop(0, 'rgba(255,255,230,0.42)'); rg2.addColorStop(1, 'rgba(255,255,230,0)'); c.fillStyle = rg2; c.beginPath(); for (i = 0; i < rays; i++) { var b0 = rot + i * 2 * PI / rays, b1 = b0 + PI / rays; c.moveTo(cx, cy); c.lineTo(cx + Math.cos(b0) * L, cy + Math.sin(b0) * L); c.lineTo(cx + Math.cos(b1) * L, cy + Math.sin(b1) * L); c.closePath(); } c.fill(); }
+        var gl = c.createRadialGradient(cx, cy, R * 0.8, cx, cy, R * 2.6); gl.addColorStop(0, 'rgba(255,240,170,0.75)'); gl.addColorStop(1, 'rgba(255,240,170,0)'); c.fillStyle = gl; c.fillRect(cx - R * 3, cy - R * 3, R * 6, R * 6);
+        var pulse = 1 + Math.exp(-(t - S.spin) * 6) * 0.08;
+        c.beginPath(); c.arc(cx, cy, R * pulse, 0, 6.3); c.fillStyle = '#ffd23f'; c.fill(); ink(6);
+        c.beginPath(); c.arc(cx - R * 0.12, cy - R * 0.12, R * 0.78 * pulse, 0, 6.3); c.fillStyle = '#fff09a'; c.fill();
+        hit('sun', cx, cy, R);
+      }
+      // twinkles, clouds (click: rain), the blimp, birds (click: a loop-de-loop)
+      stars.forEach(function (s) { var a = Math.max(0, Math.sin(t * 1.6 + s.p)); if (a < 0.2) return; var x = s.x * W, y = s.y * H - sy * 0.1; c.globalAlpha = a; c.fillStyle = '#fff'; c.fillRect(x - 1, y - 6, 2, 12); c.fillRect(x - 6, y - 1, 12, 2); }); c.globalAlpha = 1;
+      clouds.forEach(function (cl, n) {
+        var x = ((cl.x + t * cl.v) % 1.35 - 0.18) * W, y = cl.y * H - sy * 0.25, s = cl.s * Math.max(22, u * 4.2), raining = t - cl.rain < 2.2;
+        if (y < -80) return;
+        if (raining && Math.random() < 0.8) P.push({ k: 'rain', x: x + rnd(-s, s), y: y + s * 0.5, vx: 0, vy: 200, life: 1.5, t: 0, r: 2.5, floor: hz });
+        cloud(x + (raining ? Math.sin(t * 30) * 2 : 0), y, s, raining); hit('cloud', x, y, s * 1.3, cl);
+      });
+      var bp = (t - 8) % 34;
+      if (bp > 0 && bp < 22) {
+        var bx = -260 + bp / 22 * (W + 520), by = H * 0.2 - sy * 0.2 + Math.sin(t * 0.8) * 10, hk = Math.exp(-(t - S.honk) * 3);
+        c.save(); c.translate(bx, by); c.rotate(Math.sin(t * 0.7) * 0.03 + hk * Math.sin(t * 30) * 0.05);
+        c.beginPath(); c.moveTo(-70, 0); c.lineTo(-170, -6); c.moveTo(-70, 0); c.lineTo(-170, 22); ink(2);
+        c.beginPath(); c.moveTo(-170, -14); c.lineTo(-330, -14); c.lineTo(-322, 4); c.lineTo(-330, 22); c.lineTo(-170, 22); c.closePath(); c.fillStyle = '#fff8e8'; c.fill(); ink(3);
+        c.font = '400 19px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText('play craftwars!', -250, 4);
+        c.beginPath(); c.moveTo(-58, -6); c.lineTo(-82, -30); c.lineTo(-74, -2); c.lineTo(-82, 26); c.lineTo(-58, 4); c.closePath(); c.fillStyle = '#ff5fa2'; c.fill(); ink(3);
+        c.beginPath(); c.ellipse(0, 0, 70, 30, 0, 0, 6.3); c.fillStyle = '#ff8ac0'; c.fill(); ink(4);
+        c.save(); c.beginPath(); c.ellipse(0, 0, 70, 30, 0, 0, 6.3); c.clip(); c.fillStyle = '#ffd23f'; c.fillRect(-20, -32, 12, 64); c.fillRect(10, -32, 12, 64); c.restore(); c.beginPath(); c.ellipse(0, 0, 70, 30, 0, 0, 6.3); ink(4);
+        c.beginPath(); c.rect(-16, 26, 32, 12); c.fillStyle = '#3ec1ff'; c.fill(); ink(2.5);
+        c.beginPath(); c.arc(48, -6, 5, 0, 6.3); c.fillStyle = '#fff'; c.fill(); ink(1.5);
+        c.restore(); hit('blimp', bx, by, 75);
+      }
+      birds.forEach(function (b) {
+        var i2 = b.i, bx = ((i2 * 0.29 + t * (0.02 + i2 * 0.004)) % 1.2 - 0.1) * W, by = H * (0.12 + i2 * 0.07) + Math.sin(t + i2) * 8 - sy * 0.2, lp = t - b.loop;
+        if (lp < 1.2) { var la = lp / 1.2 * 2 * PI; bx += Math.sin(la) * 30; by -= (1 - Math.cos(la)) * 30; }
+        var f = Math.sin(t * 6 + i2 * 2) * 5;
+        c.beginPath(); c.moveTo(bx - 11, by - f); c.quadraticCurveTo(bx - 5, by - 7, bx, by); c.quadraticCurveTo(bx + 5, by - 7, bx + 11, by - f); c.lineWidth = 3; c.strokeStyle = INK; c.lineCap = 'round'; c.stroke();
+        hit('bird', bx, by, 18, b);
+      });
+      // far islands and a volcano on the horizon (click it!)
+      c.fillStyle = '#4fae8e';
+      [[0.08, 0.16, 0.05], [0.33, 0.12, 0.035], [0.62, 0.2, 0.06], [0.93, 0.14, 0.045]].forEach(function (q) { c.beginPath(); c.ellipse(q[0] * W, hz, q[1] * W, q[2] * H, 0, PI, 0); c.fill(); });
+      var vx = W * 0.745, vy = hz - H * 0.11, er = t - S.erupt;
+      c.beginPath(); c.moveTo(W * 0.66, hz); c.lineTo(W * 0.73, vy); c.lineTo(W * 0.76, vy); c.lineTo(W * 0.84, hz); c.fillStyle = '#3f9a80'; c.fill();
+      if (er < 3) { c.beginPath(); c.moveTo(W * 0.73, vy); c.lineTo(W * 0.76, vy); c.lineTo(W * 0.765, vy + H * 0.05); c.lineTo(W * 0.725, vy + H * 0.05); c.closePath(); c.fillStyle = 'rgba(255,138,61,' + (1 - er / 3) + ')'; c.fill(); if (er < 1.2 && Math.random() < 0.7) P.push({ k: 'lava', x: vx, y: vy, vx: rnd(-140, 140), vy: rnd(-380, -220), life: 1.6, t: 0, r: rnd(3, 6), col: pick(['#ff8a3d', '#ffd23f', '#ff5f6f']), floor: hz }); }
+      for (i = 0; i < (er < 3 ? 6 : 3); i++) { var ph = (t * (er < 3 ? 0.4 : 0.1) + i / 3) % 1; c.globalAlpha = 0.5 * (1 - ph); c.fillStyle = er < 3 ? '#5a4a5a' : '#fff'; c.beginPath(); c.arc(vx + ph * 30, vy - ph * 60 - 8, 8 + ph * 22, 0, 6.3); c.fill(); } c.globalAlpha = 1;
+      hit('volcano', vx, vy, 34);
+      // the sea
+      var sg = c.createLinearGradient(0, hz, 0, H); sg.addColorStop(0, '#15a2c8'); sg.addColorStop(0.35, '#2ee0d2'); sg.addColorStop(1, '#12b2c6'); c.fillStyle = sg; c.fillRect(0, hz, W, H - hz);
+      c.beginPath(); c.moveTo(0, hz); c.lineTo(W, hz); ink(3);
+      c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineCap = 'round';
+      for (var row = 0; row < 7; row++) { var y = hz + (H - hz) * (row + 0.5) / 7, k = 0.4 + row * 0.1, stp = 60 + row * 18, off = (t * (8 + row * 5) + row * 37) % stp; c.lineWidth = 1.5 + row * 0.45; c.globalAlpha = 0.4 + row * 0.07; for (var x = -stp + off; x < W + stp; x += stp) { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + stp * 0.18, y - 5 * k, x + stp * 0.36, y); c.stroke(); } }
+      c.globalAlpha = 0.6; c.fillStyle = '#fffbe0'; for (i = 0; i < 7; i++) c.fillRect(cx - 40 + i * 9 + Math.sin(t * 2 + i * 3) * 14, hz + 8 + i * 7, 18 - i * 2, 3); c.globalAlpha = 1;
+      // the left island: Debug Defense bugs crawling the beach, Skull Bot peeking from behind a palm
+      var Lx = W * 0.06, Ly = hz + (H - hz) * 0.32, Lw = Math.max(110, W * 0.12), Lh = Math.max(18, H * 0.03);
+      var sk = t - S.skull, skx = Lx + Lw * 0.3, sky = isleTop(Lx + Lw * 0.3, Lx, Lw, Ly, Lh) + 2, shake = sk < 1 ? Math.sin(t * 60) * 2 : 0;
+      c.save(); c.translate(skx + shake, sky); var ks = Math.max(12, u * 1.6);
+      c.beginPath(); c.rect(-ks * 0.4, -ks * 1.1, ks * 0.8, ks * 1.1); c.fillStyle = '#1a1420'; c.fill(); ink(2);
+      c.beginPath(); c.moveTo(-ks * 0.55, -ks * 1.1); c.quadraticCurveTo(-ks * 0.6, -ks * 2.2, 0, -ks * 2.2); c.quadraticCurveTo(ks * 0.6, -ks * 2.2, ks * 0.55, -ks * 1.1); c.closePath(); c.fillStyle = '#f4ecd8'; c.fill(); ink(2);
+      c.beginPath(); c.moveTo(-ks * 0.45, -ks * 1.9); c.quadraticCurveTo(-ks * 0.9, -ks * 2.4, -ks * 0.7, -ks * 2.7); c.moveTo(ks * 0.45, -ks * 1.9); c.quadraticCurveTo(ks * 0.9, -ks * 2.4, ks * 0.7, -ks * 2.7); c.lineWidth = 5; c.strokeStyle = '#7a2030'; c.stroke();
+      c.fillStyle = '#ff4040'; c.beginPath(); c.arc(-ks * 0.18, -ks * 1.6, ks * 0.1, 0, 6.3); c.arc(ks * 0.18, -ks * 1.6, ks * 0.1, 0, 6.3); c.fill();
+      if (sk < 1) { c.fillStyle = '#b9bec8'; c.fillRect(ks * 0.4, -ks * 0.7, ks * 1.4, ks * 0.3); c.fillStyle = '#ff8a3d'; c.fillRect(ks * 0.2, -ks * 0.8, ks * 0.4, ks * 0.5); if (Math.random() < 0.6) P.push({ k: 'conf', x: skx + ks * 1.8, y: sky - ks * 0.6, vx: rnd(-60, 80), vy: rnd(-160, -60), life: 0.5, t: 0, r: 2, col: '#ffd23f' }); }
+      c.restore(); hit('skull', skx, sky - ks * 1.3, ks * 1.4);
+      isle(Lx, Ly, Lw, Lh, 2, 1);
+      bugs.forEach(function (b) {
+        var d = t - b.dead; if (d > 3) b.dead = -9;
+        var uu = (b.u + t * 0.03) % 1, x = Lx - Lw * 0.42 + uu * Lw * 0.84, y = isleTop(x, Lx, Lw, Ly, Lh), r = Math.max(6, u * 0.8);
+        if (d < 3) { if (d < 1.5) bug(x, y - r * 0.2, r, b.col, 1); return; }
+        bug(x, y - r - Math.abs(Math.sin(t * 8 + b.u * 9)) * 2, r, b.col, 0); hit('bug', x, y - r, r * 2, b);
+      });
+      // the right island: a Stack Smash commit in its slingshot (click: fling!)
+      var Rx = W * 0.95, Ry = hz + (H - hz) * 0.24, Rw = Math.max(90, W * 0.1), Rh = Math.max(16, H * 0.026);
+      isle(Rx, Ry, Rw, Rh, 1, 4);
+      var slx = Rx - Rw * 0.28, sly = isleTop(slx, Rx, Rw, Ry, Rh) + 2, cr = Math.max(9, u * 1.3), cm = t - S.commit;
+      c.beginPath(); c.moveTo(slx, sly); c.lineTo(slx, sly - cr * 2); c.moveTo(slx, sly - cr * 2); c.lineTo(slx - cr * 0.9, sly - cr * 3.1); c.moveTo(slx, sly - cr * 2); c.lineTo(slx + cr * 0.9, sly - cr * 3.1); c.lineWidth = 7; c.strokeStyle = INK; c.stroke(); c.lineWidth = 3.5; c.strokeStyle = '#a06a35'; c.stroke();
+      var ccx = slx, ccy = sly - cr * 3.2, show = true;
+      if (cm < 1) { ccx = slx - cm * W * 0.12; ccy = sly - cr * 3.2 - Math.sin(cm * PI) * H * 0.12 + cm * (H - hz) * 0.25; if (cm > 0.95 && !S.splashed) { S.splashed = true; splash(ccx, hz + (H - hz) * 0.5, false); pop(ccx, hz + (H - hz) * 0.4, 'splosh!', '#ff8ac0', 18); } }
+      else if (cm < 2.6) show = false;
+      if (show) { var sc = cm >= 2.6 && cm < 3 ? (cm - 2.6) / 0.4 : 1; c.save(); c.translate(ccx, ccy); c.rotate(cm < 1 ? cm * 10 : 0); c.scale(sc, sc); c.beginPath(); c.arc(0, 0, cr, 0, 6.3); c.fillStyle = '#ff5fa2'; c.fill(); ink(2.5); [-0.35, 0.35].forEach(function (ex) { c.beginPath(); c.arc(ex * cr, -cr * 0.15, cr * 0.28, 0, 6.3); c.fillStyle = '#fff'; c.fill(); ink(1.2); c.beginPath(); c.arc(ex * cr + 1, -cr * 0.1, cr * 0.12, 0, 6.3); c.fillStyle = INK; c.fill(); }); c.beginPath(); c.arc(0, cr * 0.25, cr * 0.35, 0.2, PI - 0.2); ink(2); c.restore(); if (cm >= 1) hit('commit', ccx, ccy, cr * 1.8); }
+      // a jumping fish now and then (click it while it's up)
+      var fp = (t % 7) / 1.2;
+      if (fp < 1) { var fx = W * 0.82 + fp * 70, fy = hz + (H - hz) * 0.45 - Math.sin(fp * PI) * 45 * (t - S.fishT < 1.2 ? 2 : 1); c.save(); c.translate(fx, fy); c.rotate(Math.atan2(-Math.cos(fp * PI) * 45 * PI, 70) + (t - S.fishT < 1.2 ? t * 12 : 0)); c.beginPath(); c.moveTo(-14, 0); c.lineTo(-24, -8); c.lineTo(-24, 8); c.closePath(); c.fillStyle = '#ff8a3d'; c.fill(); ink(2); c.beginPath(); c.ellipse(0, 0, 16, 9, 0, 0, 6.3); c.fillStyle = '#ffb03f'; c.fill(); ink(2); c.beginPath(); c.arc(8, -2, 2.5, 0, 6.3); c.fillStyle = INK; c.fill(); c.restore(); hit('fish', fx, fy, 22); }
+      // the Craftwars skirmish: click the crew to fire (ball, grenade, rocket), click the pirate to annoy him
+      var s = Math.max(26, Math.min(44, u * 5)), ry = H - s * 0.9, bob = Math.sin(t * 1.7) * 3, lx = Math.max(s * 2.4, W * 0.07), rx = W - Math.max(s * 2.4, W * 0.07);
+      var ow = t - S.ow < 0.6 ? Math.abs(Math.sin((t - S.ow) * 15)) * 8 : 0, fr = t - S.fire;
+      raft(lx, ry + bob, s * 3.6, s);
+      kid(lx + s * 0.55, ry + bob - s * 0.22 - ow, s, '#ecd08a', '#3b47c4', '#ff4d5e');
+      kid(lx - s * 0.75, ry + bob - s * 0.22 - ow, s, '#ecd896', '#ecd896', null, 'diaper');
+      if (fr < 1.4) blaster(lx - s * 0.5, ry + bob - s * 0.75 - ow, s, Math.max(0, 1 - fr / 0.3));
+      hit('crew', lx, ry - s * 0.8, s * 1.8);
+      // the pirate (and his raft)
+      var bob2 = Math.sin(t * 1.7 + 2) * 3, dn = t - S.down, px = rx + s * 0.2, py = ry + bob2 - s * 0.22, visible = true;
+      raft(rx, ry + bob2, s * 3, s);
+      if (dn >= 0 && dn < 0.7) { c.save(); c.beginPath(); c.rect(0, 0, W, ry + s * 0.15); c.clip(); pirate(px + dn * s * 1.6, py - Math.sin(dn / 0.7 * PI) * s * 1.6 + (dn / 0.7) * s * 2.4, s, dn * 7); c.restore(); visible = false; }
+      else if (dn >= 0 && dn < 2.4) visible = false;
+      else if (dn >= 0 && dn < 3) { c.save(); c.beginPath(); c.rect(0, 0, W, ry + s * 0.15); c.clip(); pirate(px, py + (1 - (dn - 2.4) / 0.6) * s * 2, s, 0); c.restore(); visible = false; }
+      if (visible) { pirate(px, py, s, t - S.flinch < 0.4 ? 0.3 : Math.sin(t * 2) * 0.03); hit('pirate', px, py - s * 0.7, s * 1.1); if (t - S.bubT < 1.8) bubble(px, py - s * 1.7, S.bubble); }
+      // shots in flight
+      var sh = S.shot;
+      if (!sh && t > S.autoNext && fr > 5 && dn > 3) { S.shot = sh = { t0: t, w: 'ball', auto: true }; S.fire = t; S.autoNext = t + 4.5; }
+      if (sh && t >= sh.t0) {
+        var dur = sh.w === 'rocket' ? 0.6 : 1.1, k2 = (t - sh.t0) / dur, fx0 = lx - s * 0.5 + s, fy0 = ry - s * 1.3, tx = px, ty = py - s * 0.8;
+        var hgt = sh.w === 'rocket' ? H * 0.04 : sh.w === 'grenade' ? H * 0.18 : H * 0.24, x2 = fx0 + (tx - fx0) * k2, y2 = fy0 + (ty - fy0) * k2 - Math.sin(Math.min(1, k2) * PI) * hgt;
+        if (k2 >= 1) {
+          S.shot = null;
+          if (sh.auto) { S.flinch = t; burst(tx, ty, 6, ['#ffe36b'], 120); snd(1200, 0.1, 'square', 0.03, 0.6); }
+          else {
+            if (sh.w !== 'ball') { burst(tx, ty, 24, ['#ffd23f', '#ff8a3d', '#ff5f6f', '#fff3a0'], 260); for (i = 0; i < 6; i++) P.push({ k: 'smoke', x: tx + rnd(-15, 15), y: ty + rnd(-10, 10), vx: rnd(-20, 20), vy: -20, life: 1.2, t: 0, r: rnd(8, 14), col: 'rgba(60,40,70,0.5)' }); snd(70, 0.5, 'sawtooth', 0.08, 0.4); snd(140, 0.4, 'square', 0.05, 0.3); pop(tx, ty - s, 'KA-BOOM!', '#ffd23f', 26); }
+            if (visible) { S.down = t; setTimeout(function () { splash(px + s * 1.2, ry + s * 0.1, true); }, 500); pop(px, py - s * 2.2, 'BOT OVERBOARD!', '#ff5fa2', 22); } else burst(tx, ty, 8, ['#ffe36b'], 120);
+          }
+        } else {
+          c.save(); c.translate(x2, y2);
+          if (sh.w === 'rocket') { c.rotate(Math.atan2(ty - fy0, tx - fx0)); c.beginPath(); c.moveTo(-22, 0); c.lineTo(-34 - Math.random() * 8, 0); c.lineWidth = 8; c.strokeStyle = '#ffd23f'; c.stroke(); c.beginPath(); c.moveTo(-20, -6); c.lineTo(12, -6); c.quadraticCurveTo(22, 0, 12, 6); c.lineTo(-20, 6); c.closePath(); c.fillStyle = '#f4f4ff'; c.fill(); ink(2.5); c.fillStyle = '#ff5f6f'; c.fillRect(6, -6, 6, 12); }
+          else if (sh.w === 'grenade') { c.beginPath(); c.ellipse(0, 0, s * 0.2, s * 0.25, 0, 0, 6.3); c.fillStyle = '#4f8a3a'; c.fill(); ink(2.5); c.fillStyle = '#b9b5cc'; c.fillRect(-4, -s * 0.33, 8, 6); }
+          else { c.beginPath(); c.arc(0, 0, s * 0.2, 0, 6.3); c.fillStyle = '#d7f34a'; c.fill(); ink(2.5); }
+          c.restore();
+        }
+      }
+      // the pirate throws a wrench back
+      var wr = t - S.wrench;
+      if (wr >= 0 && wr < 1) { var wx = px + (lx - px) * wr, wy = py - s - Math.sin(wr * PI) * H * 0.15; c.save(); c.translate(wx, wy); c.rotate(t * 14); c.beginPath(); c.moveTo(-10, 0); c.lineTo(10, 0); c.lineWidth = 8; c.strokeStyle = INK; c.stroke(); c.lineWidth = 4; c.strokeStyle = '#c8c4dc'; c.stroke(); c.beginPath(); c.arc(12, 0, 6, 0.6, 5.7); c.lineWidth = 6; c.strokeStyle = INK; c.stroke(); c.lineWidth = 3; c.strokeStyle = '#c8c4dc'; c.stroke(); c.restore(); }
+      else if (wr >= 1 && wr < 1.05 && !S.owDone) { S.owDone = true; S.ow = t; pop(lx, ry - s * 2.2, pick(['Ow!', 'Rude!', 'Hey!!']), '#ff8a96', 22); snd(500, 0.12, 'square', 0.04, 0.6); }
+      drawParts();
+    }
+    // clicks land on the scene only where nothing else is in the way
+    function blocked(el) { return el && el.closest && el.closest('a, button, .game, input, .credits, #toast'); }
+    function at(x, y) { for (var i = hits.length - 1; i >= 0; i--) { var h = hits[i]; if (Math.hypot(x - h.x, y - h.y) < h.r) return h; } return null; }
+    document.addEventListener('pointerdown', function (e) {
+      if (blocked(e.target)) return;
+      var h = at(e.clientX, e.clientY); if (!h) return;
+      var x = e.clientX, y = e.clientY;
+      if (h.id === 'crew') {
+        var w = ['ball', 'grenade', 'rocket'][S.w++ % 3]; S.fire = t; S.shot = { t0: t + 0.15, w: w }; S.autoNext = t + 6;
+        pop(x, y - 40, w === 'ball' ? 'Rubber ball!' : w === 'grenade' ? 'Grenade!' : 'ROCKET!', '#d7f34a', 20);
+        snd(w === 'rocket' ? 160 : 520, w === 'rocket' ? 0.5 : 0.15, w === 'rocket' ? 'sawtooth' : 'triangle', 0.05, w === 'rocket' ? 2.5 : 0.5);
+      } else if (h.id === 'pirate') {
+        S.poke++; S.bubT = t; S.flinch = t;
+        if (S.poke % 5 === 0) { S.bubble = 'Arr… *slips*'; S.down = t + 0.6; setTimeout(function () { splash(W - Math.max(60, W * 0.07) + 40, H - 30, true); }, 1100); }
+        else { S.bubble = pick(['Arr! Stop pokin\' me!', 'Ye scallywag!', 'Beep boop. Arr.', 'Rust in peace!', 'Catch, landlubber!']); S.wrench = t + 0.3; S.owDone = false; }
+        snd(220, 0.1, 'square', 0.04, 0.8);
+      } else if (h.id === 'sun') {
+        S.spin = t; S.sunN++; var lr = logo.getBoundingClientRect(), py2 = lr.top > 30 ? Math.max(18, lr.top - 4) : lr.bottom + 30; pop(x + rnd(-50, 50), py2, '+' + S.sunN, '#fff3a0', 20 + Math.min(16, S.sunN));   // above the logo, which sits on top of the sun
+        snd(440 + S.sunN * 40, 0.08, 'square', 0.035); snd(660 + S.sunN * 40, 0.1, 'square', 0.03, 0, 0.05);
+        if (S.sunN === 10) { S.party = true; burst(x, y, 50, ['#ff5fa2', '#ffd23f', '#2ee6a6', '#3ec1ff', '#a06bff'], 300); pop(x, py2 + 4, 'PARTY RAYS!', '#ff5fa2', 30); [523, 659, 784, 1046].forEach(function (f, i) { snd(f, 0.15, 'triangle', 0.05, 0, i * 0.08); }); }
+      } else if (h.id === 'cloud') { h.data.rain = t; snd(200, 0.4, 'sine', 0.03, 0.6); pop(x, y - 30, pick(['drizzle!', 'plip plop', 'oops, rain']), '#bfe9ff', 18); }
+      else if (h.id === 'bird') { h.data.loop = t; burst(x, y, 6, ['#ffffff', '#e8e0f5'], 120, 'feather'); pop(x, y - 24, pick(['SQUAWK!', 'caw!', 'hey!']), '#fff', 18); snd(1400, 0.15, 'sawtooth', 0.03, 0.6); }
+      else if (h.id === 'bug') { h.data.dead = t; burst(x, y, 10, [h.data.col, '#b6f0a8'], 160); pop(x, y - 24, 'squashed!', '#b6f0a8', 18); snd(520, 0.1, 'square', 0.05, 1.8); snd(260, 0.2, 'square', 0.04, 0.4, 0.09); }
+      else if (h.id === 'commit') { S.commit = t; S.splashed = false; pop(x, y - 30, 'shipped!', '#ff8ac0', 18); snd(420, 0.22, 'sawtooth', 0.05, 0.35); }
+      else if (h.id === 'skull') { S.skull = t; pop(x, y - 30, 'VRRRM!', '#ff8a3d', 22); snd(90, 0.9, 'sawtooth', 0.05, 1.3); snd(140, 0.9, 'square', 0.025, 1.2); }
+      else if (h.id === 'volcano') { S.erupt = t; pop(x, y - 40, 'RUMBLE!', '#ff8a3d', 26); snd(50, 1.2, 'sawtooth', 0.06, 0.6); snd(80, 0.8, 'square', 0.03, 0.5); }
+      else if (h.id === 'fish') { S.fishT = t; splash(x, y + 30, false); pop(x, y - 30, 'blub!', '#fff', 20); }
+      else if (h.id === 'blimp') { S.honk = t; burst(x, y, 40, ['#ff5fa2', '#ffd23f', '#2ee6a6', '#3ec1ff'], 260); pop(x, y - 50, 'HONK!', '#ffd23f', 28); snd(150, 0.6, 'sawtooth', 0.05, 0.98); snd(200, 0.6, 'sawtooth', 0.04, 0.98); }
+      if (still) { awake = performance.now() + 4000; requestAnimationFrame(frame); }
+    });
+    // a pointer cursor over anything clickable
+    var cursorOn = false;
+    document.addEventListener('pointermove', function (e) { var on = !blocked(e.target) && !!at(e.clientX, e.clientY); if (on !== cursorOn) { cursorOn = on; document.body.style.cursor = on ? 'pointer' : ''; } }, { passive: true });
+    size(); window.addEventListener('resize', function () { size(); if (still) frame(performance.now()); });
+    if (still) window.addEventListener('scroll', function () { frame(performance.now()); }, { passive: true });
+    requestAnimationFrame(frame);
+  })();
+
+  // floating code glyphs, like the clicker
+  var bg = document.getElementById('bg'), chars = ['[', ']', '{ }', '<T>', ';', '0', '1', '( )', '++', '[0]', '=>', 'new'];
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  for (var i = 0; i < 18; i++) {
+    var s = document.createElement('span'); s.className = 'glyph'; s.textContent = chars[(Math.random() * chars.length) | 0];
+    s.style.cssText = 'left:' + rnd(-2, 96) + '%;top:' + rnd(0, 92) + '%;font-size:' + rnd(28, 96) + 'px;--d:' + rnd(5, 11) + 's;--dl:' + (-rnd(0, 8)) + 's;--r0:' + rnd(-25, 0) + 'deg;--r1:' + rnd(0, 25) + 'deg';
+    bg.appendChild(s);
+  }
+
+  // ---- progress chips. READ-ONLY: this page never writes to localStorage, only each game writes its own key. ----
+  // Keys (one per game, all start with "arrayl.ist:"; the clicker's older key is grandfathered in):
+  //   arrayl.ist:save:v1              ArrayList clicker
+  //   arrayl.ist:stacksmash:save:v1   Stack Smash   (older versions used "stacksmash:v1")
+  //   arrayl.ist:advancedsmash:save:v1  advanced.smash (starts from Stack Smash's stars)
+  //   arrayl.ist:botbrawl:save:v1     bot.brawl
+  //   arrayl.ist:skullbot:save:v1     skull.bot
+  //   arrayl.ist:epochwar:save:v1     epoch.war
+  //   arrayl.ist:advancedwar:save:v1  advanced.war
+  //   arrayl.ist:debug:save:v1        de.bug
+  //   arrayl.ist:advancedbug:save:v1  advanced.bug
+  //   arrayl.ist:craftwars:save:v1    craft.wars
+  //   arrayl.ist:rustypants:save:v1   rusty.pants
+  function read(key) { try { var v = window.localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function fmt(n) { var s = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'], e = Math.min(s.length - 1, Math.floor(Math.log10(Math.max(1, n)) / 3)); var v = n / Math.pow(1000, e); return (v < 10 ? v.toFixed(1) : Math.round(v)) + s[e]; }
+  function chip(id, playId, text) { if (!text) return; document.getElementById(id).textContent = text; document.getElementById(playId).textContent = 'Continue'; }
+  var c = read('arrayl.ist:save:v1');
+  if (c && typeof c === 'object') chip('prog-clicker', 'play-clicker', c.oc > 0 ? 'Lv ' + (c.oc | 0) : (c.lifetime > 0 ? fmt(c.lifetime) + ' elements' : ''));
+  var sm = read('arrayl.ist:stacksmash:save:v1') || read('stacksmash:v1');
+  if (sm && sm.stars) { var stars = 0; for (var k in sm.stars) stars += +sm.stars[k] || 0; chip('prog-smash', 'play-smash', stars ? '★ ' + stars + ' / 108' : ''); }
+  var as = read('arrayl.ist:advancedsmash:save:v1') || sm;
+  if (as && as.stars) { var astars = 0; for (var ak2 in as.stars) astars += +as.stars[ak2] || 0; chip('prog-asmash', 'play-asmash', astars ? '★ ' + astars + ' / 108' : ''); }
+  var bb = read('arrayl.ist:botbrawl:save:v1');
+  var ew = read('arrayl.ist:epochwar:save:v1');
+  if (ew && ew.wins) document.getElementById('prog-epoch').textContent = ew.wins + (ew.wins === 1 ? ' win' : ' wins') + (ew.best && ew.best.impossible ? ' · beat impossible' : '');
+  var aw = read('arrayl.ist:advancedwar:save:v1');
+  if (aw && aw.wins) document.getElementById('prog-advanced').textContent = aw.wins + (aw.wins === 1 ? ' win' : ' wins') + (aw.best && aw.best.impossible ? ' · beat impossible' : '');
+  var ab = read('arrayl.ist:advancedbug:save:v1');
+  if (ab && ab.best && typeof ab.best === 'object') {
+    var abm = 0, abt = 0; for (var ak in ab.medals) if (ab.medals[ak] === true) abm++; for (var bk2 in ab.best) abt = Math.max(abt, +ab.best[bk2] || 0);
+    if (abt) document.getElementById('prog-advbug').textContent = (abm ? '★ ' + abm + ' · ' : '') + 'round ' + abt;
+  }
+  var rp = read('arrayl.ist:rustypants:save:v1');
+  if (rp && rp.done && typeof rp.done === 'object') { var rpd = 0; for (var rk in rp.done) if (rp.done[rk] === true) rpd++; chip('prog-rusty', 'play-rusty', rpd ? rpd + ' / 16 levels' : ''); }
+  var cw = read('arrayl.ist:craftwars:save:v1');
+  if (cw && cw.stars && typeof cw.stars === 'object') { var cws = 0; for (var ck in cw.stars) cws += +cw.stars[ck] || 0; chip('prog-craft', 'play-craft', cws ? '★ ' + cws + ' / 60' : ''); }
+  var db = read('arrayl.ist:debug:save:v1');
+
+  if (db && db.best && typeof db.best === 'object') {
+    var medals = 0, top = 0; for (var mk in db.medals) if (db.medals[mk] === true) medals++; for (var bk in db.best) top = Math.max(top, +db.best[bk] || 0);
+    if (top) document.getElementById('prog-debug').textContent = (medals ? '★ ' + medals + ' · ' : '') + 'round ' + top;
+  }
+  var sk = read('arrayl.ist:skullbot:save:v1');
+  if (sk && sk.best && sk.best.time) document.getElementById('prog-skull').textContent = 'best ' + Math.floor(sk.best.time / 60) + ':' + ('0' + Math.floor(sk.best.time % 60)).slice(-2);     // an arcade run: keep saying Play
+  if (bb && bb.char && bb.char.level) chip('prog-brawl', 'play-brawl', (bb.dead ? 'scrapped · ' : '') + 'Lv ' + (bb.char.level | 0));
+
+  // An older version of the clicker was installed at the root of this domain and left a service worker with scope "/".
+  // The clicker now lives in its own folder (with its own worker), so retire the root one.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(function (rs) {
+      rs.forEach(function (r) { try { if (new URL(r.scope).pathname === '/') r.unregister(); } catch (e) { /* ignore */ } });
+    }).catch(function () { /* ignore */ });
+  }
+
+  // the archive opens and closes (not remembered: this page never writes to localStorage)
+  var at = document.getElementById('archToggle'), ar = document.getElementById('archive');
+  at.onclick = function () { var open = ar.hidden; ar.hidden = !open; at.setAttribute('aria-expanded', open); at.textContent = 'archive (' + ar.children.length + ') ' + (open ? '▾' : '▸'); };
+
+  // discord username -> clipboard
+  var toast = document.getElementById('toast'), tt;
+  function say(t) { toast.textContent = t; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(function () { toast.classList.remove('on'); }, 2600); }
+  document.getElementById('discord').addEventListener('click', function () {
+    try { navigator.clipboard.writeText('arraylist').then(function () { say('Discord username copied: arraylist'); }, function () { say('My Discord username: @arraylist'); }); }
+    catch (e) { say('My Discord username: @arraylist'); }
+  });
+})();
+</script>
+</body>
+</html>

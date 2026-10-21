@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>craft.wars — robots on rafts, bolts in the air · arrayl.ist</title>
+<meta name="description" content="A turn-based robot artillery game in a little 3D diorama. Drag to aim, lob rubber balls, grenades and rockets, and knock enemy bots off their rafts into the sea. 35 levels across seven chapters, story cutscenes, par scores, and a workshop full of ammo, boats and upgrades.">
+<meta name="theme-color" content="#2a1450">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect x=%2216%22 y=%2276%22 width=%2268%22 height=%2216%22 rx=%226%22 fill=%22%23d8a05a%22 stroke=%22%232a1450%22 stroke-width=%227%22/><rect x=%2226%22 y=%2224%22 width=%2248%22 height=%2240%22 rx=%2212%22 fill=%22%233ec1ff%22 stroke=%22%232a1450%22 stroke-width=%227%22/><rect x=%2234%22 y=%2232%22 width=%2232%22 height=%2222%22 rx=%226%22 fill=%22%231d1236%22/><rect x=%2240%22 y=%2238%22 width=%226%22 height=%2210%22 rx=%223%22 fill=%22%237ff6ff%22/><rect x=%2254%22 y=%2238%22 width=%226%22 height=%2210%22 rx=%223%22 fill=%22%237ff6ff%22/><path d=%22M50 24 V10%22 stroke=%22%232a1450%22 stroke-width=%226%22/><circle cx=%2250%22 cy=%229%22 r=%227%22 fill=%22%23ffd23f%22 stroke=%22%232a1450%22 stroke-width=%225%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/craftwars.css">
+<script>
+// Opened from a home-screen shortcut: older installs of arrayl.ist were locked to portrait. These pages work sideways too, so allow any rotation.
+(function () { function free() { try { if (matchMedia("(display-mode: standalone)").matches && screen.orientation && screen.orientation.lock) screen.orientation.lock("any").catch(function () {}); } catch (e) { /* not supported */ } }
+  free(); addEventListener("pointerdown", free, { once: true }); })();
+</script>
+</head>
+<body>
+<canvas id="game" tabindex="-1" aria-label="The battle. Drag back from anywhere and let go to throw, or use the arrow keys and Space."></canvas>
+
+<div id="hud">
+  <div class="hudL">
+    <button class="round" id="btnPause" aria-label="Pause (Esc)" title="Pause (Esc)">⏸</button>
+    <button class="round" id="btnRestart" aria-label="Restart the battle (R)" title="Restart (R)">↻</button>
+    <button class="round" id="btnZoom" aria-label="Zoom out to see everything, or back in (Z)" title="Zoom (Z)">🔍</button>
+  </div>
+  <div class="hudC"><div id="hudLevel"></div><div class="pill shots" id="hudShots" aria-label="Shots taken and par"></div></div>
+  <div class="hudR"><div class="pill coins" id="hudCredits" aria-label="Credits"></div></div>
+</div>
+<div id="wbar" role="toolbar" aria-label="Ammo: pick what to throw (1 to 5)"></div>
+<button id="btnDet" class="btn" aria-label="Set off the remote charge (Space)">💥 Boom!</button>
+<div id="hint" role="status"></div>
+<div id="rotate" aria-hidden="true">↻ Turn your phone sideways to see the whole sea</div>
+<div id="sr" class="sr-only" aria-live="polite"></div>
+<div id="cheatFlash" aria-hidden="true"></div>
+<div id="fps" class="mono" hidden></div>
+
+<section class="screen on" id="title">
+  <div class="floaters" aria-hidden="true">
+    <i style="left:7%;top:16%;background:#3ec1ff;animation-delay:-1s"></i><i style="left:86%;top:14%;background:#ffd23f;animation-delay:-3s"></i>
+    <i style="left:12%;top:70%;background:#ff5f6f;animation-delay:-2s"></i><i style="left:82%;top:66%;background:#2ee6a6;animation-delay:-4s"></i>
+  </div>
+  <a class="homechip" href="../" title="Back to arrayl.ist"><span>←</span> arrayl<i class="dot"></i>ist</a>
+  <h1 class="logo" aria-label="craft wars"><span>craft</span><i class="dot"></i><span>wars</span></h1>
+  <p class="tag">Robots on rafts. Bolts in the air. Last bot dry wins.</p>
+  <div class="crewrow" id="titleCrew" aria-label="Your crew"></div>
+  <div class="craftname mono" id="titleCraft"></div>
+  <div class="titleRow"><button class="btn mint big" id="btnPlay">Play</button></div>
+  <div class="titleRow"><button class="btn sky" id="btnShop">🔧 Workshop</button><span class="pill coins credits" aria-label="Credits"></span></div>
+  <div class="titleRow"><button class="btn small" id="btnTheater">🎬 Cutscenes</button></div>
+  <div class="titleRow"><button class="round sndbtn" aria-label="Toggle sound">🔊</button><button class="btn" id="btnSettings">⚙ Settings</button><button class="btn small" id="btnReset">Reset progress</button></div>
+  <div class="titleStars" id="titleStars"></div>
+</section>
+
+<section class="screen" id="map" aria-labelledby="mapTitle">
+  <div class="mhead"><button class="round" id="btnMapBack" aria-label="Back to the title screen">⬅</button><h2 id="mapTitle">Pick a battle</h2>
+    <div class="pill" id="mapStars" aria-label="Stars collected"></div><button class="btn sky small2" id="btnMapShop">🔧 <span class="credits"></span></button></div>
+  <div class="mscroll"><div id="worlds"></div><p class="lvkeys">Arrow keys to move · Enter to pick · Esc back</p></div>
+</section>
+
+<section class="screen" id="shop" aria-labelledby="shopTitle">
+  <div class="mhead"><button class="round" id="btnShopBack" aria-label="Back">⬅</button><h2 id="shopTitle">Workshop</h2><div class="pill coins credits" aria-label="Credits"></div></div>
+  <div class="mscroll">
+    <div class="shopwrap">
+      <h3 class="shoph">Ammo <small>bought once, restocked every battle</small></h3>
+      <div class="sgrid" id="shopAmmo"></div>
+      <h3 class="shoph">Ammo upgrades <small>Mk II versions of ammo you own</small></h3>
+      <div class="sgrid" id="shopMk"></div>
+      <h3 class="shoph">Boat upgrades <small>bolted on once, they work on every craft</small></h3>
+      <div class="sgrid" id="shopMods"></div>
+      <h3 class="shoph">Crew <small>hire an extra crewmate</small></h3>
+      <div class="sgrid" id="shopCrew"></div>
+      <h3 class="shoph">Your craft <small>each upgrade keeps everything before it</small></h3>
+      <div class="sgrid crafts" id="shopCraft"></div>
+      <p class="shopnote">Earn credits by winning battles. Beat a level's par for a big bonus, and knock bots overboard for extra.</p>
+    </div>
+  </div>
+  <div id="shopFlash" aria-hidden="true"></div>
+</section>
+
+<section class="screen" id="story" aria-label="Cutscene. Tap or press Space to continue, Escape to skip.">
+  <div class="bar top" aria-hidden="true"></div><div class="bar bot" aria-hidden="true"></div>
+  <button class="btn small" id="btnSkip">Skip ▸▸</button>
+  <div class="dlg card" id="dlg"><div class="who" id="dlgWho"></div><div class="txt"><b id="dlgName"></b><p id="dlgText"></p></div></div>
+  <div class="tapnext mono" aria-hidden="true">tap or Space ▸</div>
+</section>
+
+<section class="screen" id="theater" aria-labelledby="thTitle">
+  <div class="mhead"><button class="round" id="btnTheaterBack" aria-label="Back to the title screen">⬅</button><h2 id="thTitle">Cutscenes</h2></div>
+  <div class="mscroll"><div class="thgrid" id="thList"></div><p class="shopnote">Cutscenes unlock as you play through the story.</p></div>
+</section>
+
+<section class="screen" id="intro"><div class="modal card">
+  <h2 id="introTitle"></h2><p id="introGoal"></p>
+  <div class="foes" id="introFoes"></div>
+  <p id="introPar"></p><p id="introBest"></p><p class="load mono" id="introLoad"></p>
+  <div class="row"><button class="btn" id="btnIntroBack">Back</button><button class="btn sky" id="btnIntroShop">🔧 Workshop</button><button class="btn mint" id="btnIntroPlay">Fight!</button></div>
+</div></section>
+
+<section class="screen" id="pause"><div class="modal card">
+  <h2>Paused</h2>
+  <div class="row"><button class="btn mint" id="btnResume">Resume</button><button class="btn sky" id="btnRestart2">Restart</button></div>
+  <div class="row"><button class="round sndbtn" id="btnSnd" aria-label="Toggle sound">🔊</button><button class="btn" id="btnSettings2">⚙ Settings</button><button class="btn" id="btnQuit">Map</button><a class="btn" href="../" style="text-decoration:none">arrayl.ist</a></div>
+  <p class="keyhelp">Drag back from anywhere, let go to throw · <kbd>←</kbd><kbd>→</kbd> angle · <kbd>↑</kbd><kbd>↓</kbd> power · <kbd>Space</kbd> throw · <kbd>1</kbd>–<kbd>5</kbd> ammo · <kbd>Space</kbd> sets off a remote charge · <kbd>Z</kbd> zoom · <kbd>R</kbd> restart</p>
+</div></section>
+
+<section class="screen" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="modal card settings">
+  <h2 id="setTitle">Settings</h2>
+  <label class="setrow"><span>🔊 Volume</span><input type="range" id="setVol" min="0" max="100" step="5"><output id="setVolOut">80%</output></label>
+  <div class="setrow quality"><span>🎨 Graphics quality<small id="setQualityNote"></small></span>
+    <div class="segs five" id="setQuality" role="group" aria-label="Graphics quality"><button type="button" data-q="auto">Auto</button><button type="button" data-q="high">Highest</button><button type="button" data-q="medium">Medium</button><button type="button" data-q="low">Low</button><button type="button" data-q="perf">Perf</button></div></div>
+  <details class="gfx" id="gfx"><summary>⚙ Advanced graphics</summary>
+    <div class="setrow quality"><span>🔍 Resolution<small>Low is a little blurry, but by far the biggest speed-up</small></span><div class="segs" data-gfx-seg="res" role="group" aria-label="Resolution"><button type="button" data-v="sharp">Sharp</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="low">Low</button></div></div>
+    <div class="setrow quality"><span>⏱ Frame rate</span><div class="segs" data-gfx-seg="fps" role="group" aria-label="Frame rate cap"><button type="button" data-v="60">60 fps</button><button type="button" data-v="30">30 fps</button></div></div>
+    <div class="setrow quality"><span>🌊 Background animation<small>How often the sky, sea and sea life repaint. The action always runs at full speed.</small></span><div class="segs" data-gfx-seg="bg" role="group" aria-label="Background animation"><button type="button" data-v="0">Smooth</button><button type="button" data-v="30">30/s</button><button type="button" data-v="20">20/s</button><button type="button" data-v="10">10/s</button></div></div>
+    <div class="setrow quality"><span>✨ Particles<small>Splashes, sparks, smoke and scrap</small></span><div class="segs" data-gfx-seg="parts" role="group" aria-label="Particles"><button type="button" data-v="3">Lots</button><button type="button" data-v="2">Some</button><button type="button" data-v="1">Few</button><button type="button" data-v="0">Minimal</button></div></div>
+    <label class="setrow"><span>☀ Sun rays &amp; light shafts</span><input type="checkbox" data-gfx="rays"></label>
+    <label class="setrow"><span>🌗 Shadows</span><input type="checkbox" data-gfx="shadows"></label>
+    <label class="setrow"><span>🐠 Sea life<small>Plants, fish and things sinking under the water</small></span><input type="checkbox" data-gfx="sealife"></label>
+    <label class="setrow"><span>🏝 Scenery<small>Islands, palm trees and the far skyline</small></span><input type="checkbox" data-gfx="scenery"></label>
+    <label class="setrow"><span>🌦 Weather &amp; wildlife<small>Gulls, dust, bubbles, jumping fish</small></span><input type="checkbox" data-gfx="weather"></label>
+    <label class="setrow"><span>🔢 Show FPS<small>A frame counter in the corner</small></span><input type="checkbox" id="setShowFps"></label>
+  </details>
+  <label class="setrow"><span>🎵 Music<small>A little sea shanty on the menus and in cutscenes</small></span><input type="checkbox" data-pref="music"></label>
+  <h3>Play</h3>
+  <label class="setrow"><span>📐 Long aiming guide<small>Show more of the arc while you aim (makes it easier)</small></span><input type="checkbox" data-pref="guide" data-val="long" data-off="short"></label>
+  <label class="setrow"><span>👻 Show my last shot<small>A dotted line where your previous throw flew</small></span><input type="checkbox" data-pref="ghost"></label>
+  <h3>Comfort &amp; accessibility</h3>
+  <label class="setrow"><span>🫨 Screen shake</span><input type="checkbox" data-pref="shake"></label>
+  <label class="setrow"><span>🍃 Reduced motion<small>Fewer particles, no weather, no slow motion, no shake</small></span><input type="checkbox" data-pref="motion" data-val="reduced" data-off="full"></label>
+  <label class="setrow"><span>🔲 High contrast<small>Thicker outlines</small></span><input type="checkbox" data-pref="contrast"></label>
+  <label class="setrow"><span>📳 Vibration<small>On phones that support it</small></span><input type="checkbox" data-pref="haptics"></label>
+  <h3>Cheats</h3>
+  <label class="setrow"><span>🕹 Cheat code<small>Type it and press Enter. On a keyboard, you can just type one anywhere.</small></span><input type="text" id="setCheat" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="…"></label>
+  <div class="row"><button class="btn mint" id="btnSettingsDone">Done</button></div>
+</div></section>
+
+<section class="screen" id="end"><div class="modal card">
+  <div id="endRecord">New best!</div>
+  <h2 id="endTitle"></h2><p id="endSub"></p>
+  <div id="endStars"></div><div id="endCredits">+0 ⚙</div><div id="endBreak"></div>
+  <div class="row"><button class="btn" id="btnMap">Map</button><button class="btn sky" id="btnRetry">Retry</button><button class="btn" id="btnEndShop">🔧 Workshop</button><button class="btn mint" id="btnNext">Next ▶</button></div>
+</div></section>
+
+<!-- the rules (no DOM: also runs in node) -->
+<script src="js/core.js"></script>
+<!-- levels: only ever add new worlds at the end (saved progress is keyed by level number) -->
+<script src="js/levels.js"></script>
+<!-- the game: plain scripts sharing one top-level scope, in this order -->
+<script src="js/base.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/craft.js"></script>
+<script src="js/actors.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/input.js"></script>
+<script src="js/story.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/main.js"></script>
+<script src="js/cheats.js"></script>
+</body>
+</html>

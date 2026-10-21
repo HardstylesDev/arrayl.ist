@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>advanced.smash — fling commits, squash bugs, in 3D · arrayl.ist</title>
+<meta name="description" content="The advanced cut of stack.smash: a physics slingshot game in a little 3D diorama. Fling commits at wobbly fortresses and squash every bug. 60 levels in ten worlds, keyboard aiming and accessibility options.">
+<meta name="theme-color" content="#2a1450">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2252%22 r=%2238%22 fill=%22%23ff5fa2%22 stroke=%22%232a1450%22 stroke-width=%228%22/><circle cx=%2236%22 cy=%2242%22 r=%2210%22 fill=%22%23fff%22 stroke=%22%232a1450%22 stroke-width=%224%22/><circle cx=%2264%22 cy=%2242%22 r=%2210%22 fill=%22%23fff%22 stroke=%22%232a1450%22 stroke-width=%224%22/><circle cx=%2239%22 cy=%2244%22 r=%225%22 fill=%22%232a1450%22/><circle cx=%2267%22 cy=%2244%22 r=%225%22 fill=%22%232a1450%22/><path d=%22M34 64 Q50 78 66 64%22 fill=%22none%22 stroke=%22%232a1450%22 stroke-width=%228%22 stroke-linecap=%22round%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/advancedsmash.css">
+<script>
+// Opened from a home-screen shortcut: older installs of arrayl.ist were locked to portrait. These pages work sideways too, so allow any rotation.
+(function () { function free() { try { if (matchMedia("(display-mode: standalone)").matches && screen.orientation && screen.orientation.lock) screen.orientation.lock("any").catch(function () {}); } catch (e) { /* not supported */ } }
+  free(); addEventListener("pointerdown", free, { once: true }); })();
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hudL">
+    <button class="round" id="btnPause" aria-label="Pause (Esc)" title="Pause (Esc)">⏸</button>
+    <button class="round" id="btnRestart" aria-label="Restart level (R)" title="Restart (R)">↻</button>
+    <button class="round" id="btnZoom" aria-label="Zoom out to see the whole level (Z)" title="Zoom (Z)">🔍</button>
+  </div>
+  <div class="hudC"><div id="hudLevel"></div><div id="hudScore" aria-label="Score">0</div></div>
+  <div class="hudR"><div class="pill bugs" id="hudBugs" role="img"></div><div class="pill ammo" id="hudCubes" role="group" aria-label="Your commits: tap one to load it"></div></div>
+</div>
+<button class="ffbtn" id="btnFF" aria-label="Fast forward while things settle (F)" title="Fast forward (F)">⏩</button>
+<button class="abbtn" id="btnAbility" aria-label="Use the commit's trick (Space)" title="Use its trick (Space, or tap anywhere)"></button>
+<div id="sr" class="sr-only" aria-live="polite"></div>
+<div id="hint"></div>
+
+<section class="screen on" id="title">
+  <div class="floaters" aria-hidden="true">
+    <i style="left:8%;top:14%;background:#ff5fa2;animation-delay:-1s"></i><i style="left:84%;top:18%;background:#ffd23f;animation-delay:-3s"></i>
+    <i style="left:16%;top:66%;background:#3ec1ff;animation-delay:-2s"></i><i style="left:78%;top:62%;background:#2ee6a6;animation-delay:-4s"></i>
+  </div>
+  <a class="homechip" href="../" title="Back to arrayl.ist"><span>←</span> arrayl<i class="dot"></i>ist</a>
+  <h1 class="logo" aria-label="advanced smash"><span>advanced</span><i class="dot"></i><span>smash</span></h1>
+  <p class="tag">Fling commits. Squash bugs. Ship it. Now in 3D.</p>
+  <div class="roster" id="roster" aria-label="The six projectiles"></div>
+  <div class="rostercap mono" id="rosterCap"></div>
+  <div class="titleRow"><button class="btn mint big" id="btnPlay">Play</button></div>
+  <div class="titleRow"><button class="btn sky" id="btnMyLevels">🛠 Level editor</button></div>
+  <div class="titleRow"><button class="round sndbtn" aria-label="Toggle sound">🔊</button><button class="btn" id="btnSettings">⚙ Settings</button><button class="btn" id="btnReset" style="font-size:16px;padding:6px 14px">Reset progress</button></div>
+  <div class="titleRow"><a class="btn small classic" href="../stacksmash/" title="The original, unchanged">classic stack.smash</a></div>
+  <div class="titleStars" id="titleStars"></div>
+</section>
+
+<section class="screen" id="map" aria-labelledby="mapTitle">
+  <div class="mhead"><button class="round" id="btnMapBack" aria-label="Back to the title screen">⬅</button><h2 id="mapTitle">Pick a world</h2><div class="stars" aria-label="Stars collected"><span id="mapStars">0</span> ★</div></div>
+  <div class="mscroll"><div class="worlds" id="worlds" role="list"></div></div>
+</section>
+<section class="screen" id="levels" aria-labelledby="lvName">
+  <div class="mhead"><button class="round" id="btnLvBack" aria-label="Back to the worlds">⬅</button>
+    <div class="wtitle"><small id="lvNo"></small><h2 id="lvName"></h2><p id="lvSub"></p></div>
+    <div class="stars" aria-label="Stars in this world"><span id="lvStars">0</span> ★</div></div>
+  <div class="mscroll"><div class="lvbody">
+    <button class="round wnav" id="lvPrev" aria-label="Previous world">‹</button>
+    <div class="lvgrid" id="lvGrid" role="list"></div>
+    <button class="round wnav" id="lvNext" aria-label="Next world">›</button>
+  </div><p class="lvkeys">Arrow keys to move · Enter to play · <kbd>[</kbd> <kbd>]</kbd> switch world · Esc back</p></div>
+</section>
+
+<section class="screen" id="intro"><div class="modal card">
+  <h2 id="introTitle"></h2><p id="introGoal"></p><div class="roster small" id="introCubes"></div>
+  <div class="starlist" id="introStars"></div><p id="introBest"></p>
+  <div class="row"><button class="btn" id="btnIntroBack">Back</button><button class="btn sky" id="btnIntroExtra" style="display:none"></button><button class="btn mint" id="btnIntroPlay">Play!</button></div>
+</div></section>
+
+<section class="screen" id="pause"><div class="modal card">
+  <h2>Paused</h2>
+  <div class="row"><button class="btn mint" id="btnResume">Resume</button><button class="btn sky" id="btnRestart2">Restart</button></div>
+  <div class="row"><button class="round sndbtn" id="btnSnd" aria-label="Toggle sound">🔊</button><button class="btn" id="btnSettings2">⚙ Settings</button><button class="btn" id="btnQuit">Level map</button><a class="btn" href="../" style="text-decoration:none">arrayl.ist</a></div>
+  <p class="keyhelp"><kbd>←</kbd><kbd>→</kbd> angle · <kbd>↑</kbd><kbd>↓</kbd> power · <kbd>Space</kbd> fire / trick · <kbd>2</kbd>-<kbd>9</kbd> load a commit · <kbd>F</kbd> fast forward · <kbd>Z</kbd> zoom · <kbd>R</kbd> restart</p>
+</div></section>
+
+<section class="screen" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="modal card settings">
+  <h2 id="setTitle">Settings</h2>
+  <label class="setrow"><span>🔊 Volume</span><input type="range" id="setVol" min="0" max="100" step="5"><output id="setVolOut">80%</output></label>
+  <h3>Play</h3>
+  <label class="setrow"><span>👆 Drag anywhere to aim<small>Pull back from wherever you touch, not just the slingshot</small></span><input type="checkbox" data-pref="anywhere"></label>
+  <label class="setrow"><span>📐 Long aiming guide<small>Show more of the flight path while aiming</small></span><input type="checkbox" data-pref="guide" data-val="long" data-off="normal"></label>
+  <label class="setrow"><span>👻 Show my last shot<small>A dotted line where the previous commit flew</small></span><input type="checkbox" data-pref="ghost"></label>
+  <h3>Comfort &amp; accessibility</h3>
+  <label class="setrow"><span>🫨 Screen shake</span><input type="checkbox" data-pref="shake"></label>
+  <label class="setrow"><span>🍃 Reduced motion<small>Fewer particles, no weather, no slow motion, no shake</small></span><input type="checkbox" data-pref="motion" data-val="reduced" data-off="full"></label>
+  <label class="setrow"><span>🔲 High contrast<small>Thicker outlines and patterned stone and glass</small></span><input type="checkbox" data-pref="contrast"></label>
+  <label class="setrow"><span>📳 Vibration<small>On phones that support it</small></span><input type="checkbox" data-pref="haptics"></label>
+  <div class="row"><button class="btn mint" id="btnSettingsDone">Done</button></div>
+</div></section>
+
+<section class="screen" id="end"><div class="modal card">
+  <div id="endRecord">New record!</div>
+  <h2 id="endTitle"></h2><p id="endSub"></p>
+  <div id="endStars"></div><div id="endScore">0</div><div id="endBreak"></div>
+  <div class="row"><button class="btn" id="btnMap">Map</button><button class="btn sky" id="btnRetry">Retry</button><button class="btn mint" id="btnNext">Next ▶</button></div>
+</div></section>
+
+<!-- ---------- my levels + level editor (js/editor.js) ---------- -->
+<section class="screen" id="mylevels">
+  <div class="maphead"><button class="round" id="btnMyBack" aria-label="Back to title">⬅</button><h2>My levels</h2><div class="stars"></div></div>
+  <div id="myScroll">
+    <div class="mytools"><button class="btn mint" id="btnNewLevel">+ New level</button><button class="btn" id="btnOpenLink">Open a shared link</button><button class="btn" id="btnExportAll">Export all as a world</button></div>
+    <div id="myList"></div>
+  </div>
+</section>
+
+<section class="screen" id="editor">
+  <div class="edtop">
+    <button class="round" id="edBack" aria-label="Back to my levels">⬅</button>
+    <input id="edName" maxlength="40" placeholder="Level name" aria-label="Level name">
+    <button class="round" id="edUndo" aria-label="Undo">↶</button><button class="round" id="edRedo" aria-label="Redo">↷</button>
+    <button class="round" id="edSettings" aria-label="Level settings">⚙</button>
+    <button class="btn sky" id="edShare">Share</button>
+    <button class="btn mint" id="edTest">▶ Test</button>
+  </div>
+  <div class="edstatus" id="edStatus"></div>
+  <div class="edpal" id="edPal" role="toolbar" aria-label="Pieces"></div>
+  <div class="edzoom"><button class="round" id="edZoomIn" aria-label="Zoom in">+</button><button class="round" id="edZoomOut" aria-label="Zoom out">−</button><button class="round" id="edFit" aria-label="Show the whole level">⤢</button></div>
+  <div class="edsel" id="edSel"></div>
+  <div class="edammo"><div class="edammo-title mono">ammo =</div><div class="roster small" id="edAmmo"></div><div class="edadd" id="edAdd"></div></div>
+</section>
+
+<section class="screen" id="edModal"><div class="modal card">
+  <h2 id="edModalTitle"></h2><div id="edModalBody"></div>
+  <div class="row" id="edModalBtns"></div>
+</div></section>
+
+<script src="js/vendor/planck.min.js"></script>
+<script src="js/core.js"></script>
+<!-- levels: one file per world, loaded in order. Only ever add new worlds at the end (saved progress is keyed by level number). -->
+<script src="js/levels/1-localhost-meadows.js"></script>
+<script src="js/levels/2-cloud-nine.js"></script>
+<script src="js/levels/3-legacy-canyon.js"></script>
+<script src="js/levels/4-dark-mode.js"></script>
+<script src="js/levels/5-cold-storage.js"></script>
+<script src="js/levels/6-production-fire.js"></script>
+<script src="js/levels/7-sandbox-beach.js"></script>
+<script src="js/levels/8-build-farm.js"></script>
+<script src="js/levels/9-zero-gravity.js"></script>
+<script src="js/levels/10-the-branches.js"></script>
+<script src="js/game.js"></script>
+<script src="js/editor.js"></script>
+</body>
+</html>

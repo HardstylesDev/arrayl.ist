@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>rusty.pants — a scrap robot in very loud pants · arrayl.ist</title>
+<meta name="description" content="A fast momentum platformer-shooter. Sprint, slide and loop through a scrapyard, a factory and a megacorp lab as a stick-thin robot in oversized copper pants. Build speed downhill, run up walls, wall-jump, and blast drones and wrecking-ball mechs with a pistol, a Desert Eagle and an Uzi.">
+<meta name="theme-color" content="#1c1226">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><path d=%22M30 46 H70 L76 90 H56 L50 64 L44 90 H24Z%22 fill=%22%23e07a35%22 stroke=%22%231c1226%22 stroke-width=%227%22 stroke-linejoin=%22round%22/><rect x=%2232%22 y=%2210%22 width=%2236%22 height=%2228%22 rx=%228%22 fill=%22%232b2238%22 stroke=%22%231c1226%22 stroke-width=%227%22/><rect x=%2240%22 y=%2219%22 width=%227%22 height=%229%22 rx=%223%22 fill=%22%2349f0ff%22/><rect x=%2253%22 y=%2219%22 width=%227%22 height=%229%22 rx=%223%22 fill=%22%2349f0ff%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/rustypants.css?v=1792617356">
+<script>
+// Opened from a home-screen shortcut: older installs of arrayl.ist were locked to portrait. These pages work sideways too, so allow any rotation.
+(function () { function free() { try { if (matchMedia("(display-mode: standalone)").matches && screen.orientation && screen.orientation.lock) screen.orientation.lock("any").catch(function () {}); } catch (e) { /* not supported */ } }
+  free(); addEventListener("pointerdown", free, { once: true }); })();
+</script>
+</head>
+<body>
+<canvas id="game" tabindex="-1" aria-label="The level. Run with A and D or the arrow keys, jump with Space, slide with S, aim with the mouse and click to shoot."></canvas>
+
+<div id="hud" aria-hidden="true">
+  <div class="hudL">
+    <button class="round" id="btnPause" aria-label="Pause (Esc)" title="Pause (Esc)">⏸</button>
+    <div class="hp" id="hudHp"></div>
+  </div>
+  <div class="hudC"><div id="hudLevel"></div><div id="hudTime" class="mono"></div></div>
+  <div class="hudR"><div class="pill gears" id="hudGears"></div></div>
+</div>
+<div id="gunbar" aria-hidden="true"></div>
+<div id="bossbar" aria-hidden="true"><b id="bossName"></b><small id="bossTitle"></small><i><span id="bossFill"></span></i></div>
+<div id="speedo" aria-hidden="true"><i></i><b class="mono"></b></div>
+<div id="hint" role="status"></div>
+<div id="sr" class="sr-only" aria-live="polite"></div>
+<div id="fps" class="mono" hidden></div>
+<div id="photobar" class="mono" hidden>PHOTO MODE · WASD / stick pan · Q E / wheel zoom · H hide this · Enter / A save picture · Esc / B back</div>
+
+<!-- touch controls: a stick on the left, jump and a fire stick on the right -->
+<div id="touch" aria-hidden="true">
+  <div class="tstick" id="tMove"><i></i></div>
+  <button class="tbtn" id="tJump">JUMP</button>
+  <div class="tstick fire" id="tFire"><i></i><span>FIRE</span></div>
+  <button class="tbtn small" id="tSwap">⇄</button>
+  <button class="tbtn mid" id="tDash">DASH</button>
+  <button class="tbtn mid" id="tHook">HOOK</button>
+</div>
+
+<section class="screen on" id="title">
+  <a class="homechip" href="../" title="Back to arrayl.ist"><span>←</span> arrayl<i class="dot"></i>ist</a>
+  <h1 class="logo" aria-label="rusty pants"><span>rusty</span><i class="dot"></i><span>pants</span></h1>
+  <p class="tag">A scrap robot in very loud pants. Run fast. Shoot faster.</p>
+  <div class="titleRow"><button class="btn mint big" id="btnPlay">Play</button></div>
+  <div class="titleRow"><button class="btn copper" id="btnShop">⚙ Scrapyard Shop</button><span class="pill gears wallet" aria-label="Gears"></span></div>
+  <div class="titleRow"><button class="btn small" id="btnLevels">All levels</button><button class="btn small" id="btnTheater">🎬 Cutscenes</button><button class="btn small" id="btnAchv">🏆 Achievements</button></div>
+  <div class="titleRow"><button class="round sndbtn" aria-label="Toggle sound">🔊</button><button class="btn" id="btnSettings">⚙ Settings</button><button class="btn small" id="btnReset">Reset progress</button></div>
+  <p class="keys mono" id="titleKeys">A D run · SPACE jump · S slide · mouse aim · click shoot</p>
+</section>
+
+<section class="screen" id="map" aria-labelledby="mapTitle">
+  <div class="mhead"><button class="round" id="btnMapBack" aria-label="Back to the title screen">⬅</button><h2 id="mapTitle">Pick a level</h2>
+    <button class="btn copper small2" id="btnMapShop">⚙ <span class="wallet-n"></span></button></div>
+  <div class="mscroll"><div id="zones"></div><p class="lvkeys">Arrow keys to move · Enter to pick · Esc back</p></div>
+</section>
+
+<section class="screen" id="chapter" aria-labelledby="chName"><div class="modal card wide">
+  <span class="kick mono" id="chKick"></span><h2 id="chName"></h2><p id="chSub"></p><span class="pill" id="chProg"></span>
+  <div class="lvrow ch" id="chLevels"></div>
+  <div class="row"><button class="btn" id="btnChBack">⬅ Back to town</button></div>
+</div></section>
+
+<section class="screen" id="story" aria-label="Cutscene. Tap or press Space to continue, Escape to skip.">
+  <div class="bar top" aria-hidden="true"></div><div class="bar bot" aria-hidden="true"></div>
+  <button class="btn small" id="btnSkip">Skip ▸▸</button>
+  <div class="dlg card" id="dlg"><canvas id="dlgWho" width="72" height="72"></canvas><div class="txt"><b id="dlgName"></b><p id="dlgText"></p></div></div>
+  <div id="stTitle"><small id="stKick"></small><b id="stName"></b><span id="stSub"></span></div>
+  <div class="tapnext mono" aria-hidden="true">tap or Space ▸</div>
+</section>
+
+<section class="screen" id="theater" aria-labelledby="thTitle">
+  <div class="mhead"><button class="round" id="btnTheaterBack" aria-label="Back">⬅</button><h2 id="thTitle">Cutscenes</h2></div>
+  <div class="mscroll"><div class="thgrid" id="thList"></div></div>
+</section>
+
+<section class="screen" id="shop" aria-labelledby="shopTitle">
+  <div class="mhead"><button class="round" id="btnShopBack" aria-label="Back">⬅</button><h2 id="shopTitle">Scrapyard Shop</h2><div class="pill gears wallet" aria-label="Gears"></div></div>
+  <div class="mscroll">
+    <div class="shopwrap">
+      <h3 class="shoph">Upgrades <small>bolted on for good</small></h3>
+      <div class="sgrid" id="shopUp"></div>
+      <h3 class="shoph">Guns <small>switch with 1 2 3, Q, or the mouse wheel. Ammo refills every level.</small></h3>
+      <div class="sgrid" id="shopGuns"></div>
+      <h3 class="shoph">Pants <small>find hidden blueprints in the levels to unlock new trousers</small></h3>
+      <div class="sgrid" id="shopPants"></div>
+      <h3 class="shoph">Wardrobe <small>hair, hats and colours. Colours are free; styles cost gears.</small></h3>
+      <div class="wardrobe" id="shopLook"></div>
+      <p class="shopnote">Gears come from the levels: grab the golden ones, and scrapped enemies drop a few more.</p>
+    </div>
+  </div>
+  <div id="shopFlash" aria-hidden="true"></div>
+</section>
+
+<section class="screen" id="achv" aria-labelledby="achTitle">
+  <div class="mhead"><button class="round" id="btnAchBack" aria-label="Back">⬅</button><h2 id="achTitle">Stats &amp; Achievements</h2><div class="pill" id="achCount"></div></div>
+  <div class="mscroll"><div id="achWrap"></div></div>
+</section>
+
+<section class="screen" id="museum" aria-labelledby="musTitle">
+  <div class="mhead"><button class="round" id="btnMuseumBack" aria-label="Back">⬅</button><h2 id="musTitle">Relic Museum</h2><div class="pill" id="musCount"></div></div>
+  <div class="mscroll"><p class="musnote">Some levels hide a way through a cliff face that is not quite solid. Look for cracks, and dust drifting out of the rock. Inside is a door to a hard little room, and at its end, a relic. Every couple of relics, the museum gives you something to wear.</p><div id="musList"></div></div>
+</section>
+
+<section class="screen" id="editor" aria-labelledby="edTitle">
+  <div class="mhead"><button class="round" id="btnEdBack" aria-label="Back">⬅</button><h2 id="edTitle">Workshop</h2>
+    <div class="edbtns"><button class="btn small2" id="btnEdNew">New</button><button class="btn small2" id="btnEdLoad">Load code</button><button class="btn small2" id="btnEdShare">Share code</button><button class="btn copper small2" id="btnEdSave">Save</button><button class="btn mint small2" id="btnEdPlay">▶ Play</button></div></div>
+  <div class="edwrap">
+    <div class="edpal" id="edPal" aria-label="Pieces: click one to add it"></div>
+    <div class="edmain">
+      <textarea id="edText" spellcheck="false" aria-label="Your level, one piece per line"></textarea>
+      <canvas id="edMap" aria-hidden="true"></canvas>
+      <p id="edErr" class="mono"></p>
+      <div class="edmine" id="edMine"></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="pause"><div class="modal card">
+  <h2>Paused</h2>
+  <div class="row"><button class="btn mint" id="btnResume">Resume</button><button class="btn" id="btnRestart">Restart level</button><button class="btn" id="btnPhoto">📷 Photo</button></div>
+  <div class="row"><button class="round sndbtn" aria-label="Toggle sound">🔊</button><button class="btn" id="btnSettings2">⚙ Settings</button><button class="btn" id="btnAchv2">🏆 Stats</button><button class="btn" id="btnQuit">Hub</button><a class="btn" href="../" style="text-decoration:none">arrayl.ist</a></div>
+  <p class="keyhelp"><kbd>A</kbd><kbd>D</kbd> run · <kbd>Space</kbd> jump (hold for higher) · <kbd>S</kbd> slide / duck · <kbd>W</kbd> doors · <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> aim (two at once for diagonals) · <kbd>J</kbd> shoot · or aim with the mouse and click · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> or <kbd>Q</kbd> guns · <kbd>R</kbd> back to the checkpoint · menus: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + <kbd>Enter</kbd>, <kbd>Esc</kbd> back</p>
+</div></section>
+
+<section class="screen" id="dead"><div class="modal card">
+  <h2 class="lose">Scrapped!</h2><p id="deadWhy"></p>
+  <div class="row"><button class="btn mint" id="btnRespawn">Back to the checkpoint</button></div>
+  <div class="row"><button class="btn" id="btnDeadRestart">Restart level</button><button class="btn" id="btnDeadMap">Hub</button></div>
+</div></section>
+
+<section class="screen" id="end"><div class="modal card">
+  <div id="endRecord">New best!</div>
+  <h2 id="endTitle" class="win">Level clear!</h2><p id="endSub"></p>
+  <div id="endStats"></div>
+  <div id="endGears">+0 ⚙</div>
+  <div class="row"><button class="btn" id="btnEndMap">Hub</button><button class="btn" id="btnRetry">Retry</button><button class="btn copper" id="btnEndShop">⚙ Shop</button><button class="btn mint" id="btnNext">Next ▶</button></div>
+</div></section>
+
+<section class="screen" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="modal card settings">
+  <h2 id="setTitle">Settings</h2>
+  <label class="setrow"><span>🔊 Volume</span><input type="range" id="setVol" min="0" max="100" step="5"><output id="setVolOut">80%</output></label>
+  <label class="setrow"><span>🎵 Music<small>A song for every place, and the sounds of each one. All the way down is off.</small></span><input type="range" id="setMus" min="0" max="100" step="5"><output id="setMusOut">70%</output></label>
+  <div class="setrow"><span>🎨 Graphics</span>
+    <div class="segs" data-seg="quality" role="group" aria-label="Graphics quality"><button type="button" data-v="high">High</button><button type="button" data-v="medium">Medium</button><button type="button" data-v="low">Low</button></div></div>
+  <div class="setrow"><span>📱 Touch controls</span>
+    <div class="segs" data-seg="touch" role="group" aria-label="Touch controls"><button type="button" data-v="auto">Auto</button><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+  <label class="setrow"><span>🎯 Aim assist<small>Touch and gamepad: the fire button aims at the nearest enemy</small></span><input type="checkbox" data-pref="assist"></label>
+  <label class="setrow"><span>🫨 Screen shake</span><input type="checkbox" data-pref="shake"></label>
+  <label class="setrow"><span>🍃 Reduced motion<small>Fewer particles, no shake, no speed zoom</small></span><input type="checkbox" data-pref="motion" data-val="reduced" data-off="full"></label>
+  <label class="setrow"><span>🏁 Speedometer</span><input type="checkbox" data-pref="speedo"></label>
+  <label class="setrow"><span>🔢 Show FPS</span><input type="checkbox" data-pref="fps"></label>
+  <div class="setrow"><span>🐢 Game speed<small>Slow everything down</small></span>
+    <div class="segs" data-seg="speed" role="group" aria-label="Game speed"><button type="button" data-v="1">100%</button><button type="button" data-v="0.85">85%</button><button type="button" data-v="0.7">70%</button></div></div>
+  <label class="setrow"><span>🛟 Assist mode<small>Two extra hits, and timed levers stay open half as long again</small></span><input type="checkbox" data-pref="assistMode"></label>
+  <label class="setrow"><span>🐿 Co-op: Nutsy joins in<small>Player two: a second controller (or the arrow keys, / to jump). Nutsy glides and cannot be hurt.</small></span><input type="checkbox" data-pref="coop"></label>
+  <label class="setrow"><span>👻 Ghost of your best run<small>Race a see-through copy of your fastest time</small></span><input type="checkbox" data-pref="ghost"></label>
+  <label class="setrow"><span>🎨 Colourblind-safe switches<small>Clearer colours, and a symbol on every switch</small></span><input type="checkbox" data-pref="cb"></label>
+  <div class="setrow ctlrow"><span>⌨ Controls<small>Click an action, then press a key (or a controller button)</small></span></div>
+  <div id="ctlList"></div>
+  <div class="setrow cheatrow"><span>🕹 Cheats<small>Know a code? Type it in.</small></span>
+    <span class="cheatin"><input type="text" id="cheatCode" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Cheat code" placeholder="CODE"><button type="button" class="btn small" id="btnCheat">Enter</button></span></div>
+  <p class="cheatmsg" id="cheatMsg" role="status"></p>
+  <div id="cheatList"></div>
+  <div class="row"><button class="btn mint" id="btnSettingsDone">Done</button></div>
+</div></section>
+
+<!-- the rules (no DOM: also runs in node) -->
+<script src="js/core.js?v=1792617356"></script>
+<script src="js/bosses.js?v=1792617356"></script>
+<!-- levels: only ever add new ones at the end (saved progress is keyed by level number) -->
+<script src="js/levels.js?v=1792617356"></script>
+<!-- the game: plain scripts sharing one top-level scope, in this order -->
+<script src="js/base.js?v=1792617356"></script>
+<script src="js/audio.js?v=1792617356"></script>
+<script src="js/music.js?v=1792617356"></script>
+<script src="js/art.js?v=1792617356"></script>
+<script src="js/render.js?v=1792617356"></script>
+<script src="js/bossart.js?v=1792617356"></script>
+<script src="js/anim.js?v=1792617356"></script>
+<script src="js/story.js?v=1792617356"></script>
+<script src="js/ui.js?v=1792617356"></script>
+<script src="js/input.js?v=1792617356"></script>
+<script src="js/extras.js?v=1792617356"></script>
+<script src="js/achieve.js?v=1792617356"></script>
+<script src="js/devtools.js?v=1792617356"></script>
+<script src="js/main.js?v=1792617356"></script>
+</body>
+</html>
