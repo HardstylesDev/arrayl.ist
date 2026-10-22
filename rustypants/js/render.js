@@ -1719,7 +1719,7 @@ function drawTunnels(s, t) {
 // the secret door in a tunnel: an old stone arch with light behind it
 function drawTunnelDoor(it, t) {
   const x = it.x, y = it.y, got = SAVE.relics[G.level.id];
-  if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near ? 0.06 : -0.04), 0, 1);
+  if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near && !it.locked ? 0.06 : -0.04), 0, 1);   // (a locked door stays shut)
   ctx.save(); ctx.lineJoin = 'round';
   ctx.fillStyle = '#5a5468'; ctx.strokeStyle = INK; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(x - 48, y); ctx.lineTo(x - 48, y - 80); ctx.quadraticCurveTo(x - 48, y - 128, x, y - 130); ctx.quadraticCurveTo(x + 48, y - 128, x + 48, y - 80); ctx.lineTo(x + 48, y);
@@ -1764,7 +1764,7 @@ function drawSearchlight(f, t) {
 function drawSecretDoor(it, t, s) {
   if (it.hidden) return drawTunnelDoor(it, t);
   const x = it.x, y = it.y, P = s.P, d = Math.hypot(P.x - x, P.y - 40 - y), near = clamp(1 - (d - 70) / 150, 0, 1), got = SAVE.relics[G.level.id];
-  if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near ? 0.06 : -0.04), 0, 1);
+  if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near && !it.locked ? 0.06 : -0.04), 0, 1);   // (a locked door stays shut)
   if (near > 0 && !it.chimed) { it.chimed = true; if (SFX.secret) SFX.secret(); }
   if (near <= 0) { it.chimed = false; drawRubble(x, y, 1); return; }
   ctx.save(); ctx.lineJoin = 'round';
@@ -1795,7 +1795,7 @@ function drawDoor(it, t, s) {
   if (it.id === 'tent') return drawTent(it, t);
   if (it.needBoss && !(s.boss && s.boss.dead)) return;           // the exit appears once the boss is scrap
   const x = it.x, y = it.y, open = clamp((it.openT || 0), 0, 1);
-  if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near ? 0.06 : -0.04), 0, 1);
+  if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near && !it.locked ? 0.06 : -0.04), 0, 1);   // (a locked door stays shut)
   const z = doorZone(it), T = z && THEMES[z.theme], town = TOWN_DOORS[it.id];
   ctx.fillStyle = '#2b2632'; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.fillRect(x - 56, y - 150, 112, 150); ctx.strokeRect(x - 56, y - 150, 112, 150);
   if (T) {   // a chapter's door looks into its place: its sky and its far hills
@@ -1821,7 +1821,8 @@ function drawDoor(it, t, s) {
     ctx.font = '17px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(em, x, y - 139); ctx.textBaseline = 'alphabetic'; }
   else { ctx.fillStyle = '#0c0812'; ctx.fillRect(x - 40, y - 190, 80, 32); ctx.strokeRect(x - 40, y - 190, 80, 32);
   ctx.font = '400 24px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = Math.sin(t * 4) > -0.9 ? '#2ee6a6' : '#145a40'; ctx.fillText('EXIT', x, y - 165); }
-  if (it.near && G.mode === 'play') { ctx.font = '400 20px "Lilita One", sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = INK; const tip = it.locked ? 'locked' : IN.touchMode ? 'push ▲ to go in' : 'W to go in'; ctx.strokeText(tip, x, y - 206 - Math.abs(Math.sin(t * 5)) * 6); ctx.fillStyle = '#fff'; ctx.fillText(tip, x, y - 206 - Math.abs(Math.sin(t * 5)) * 6); }
+  // (a locked door with a reason on its sign, "beat ... to open", says it already: no "locked" on top of it)
+  if (it.near && G.mode === 'play' && !(it.locked && it.sub)) { ctx.font = '400 20px "Lilita One", sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = INK; const tip = it.locked ? 'locked' : IN.touchMode ? 'push ▲ to go in' : 'W to go in'; ctx.strokeText(tip, x, y - 206 - Math.abs(Math.sin(t * 5)) * 6); ctx.fillStyle = '#fff'; ctx.fillText(tip, x, y - 206 - Math.abs(Math.sin(t * 5)) * 6); }
   ctx.textAlign = 'left';
 }
 /* ---------------- the hub's doors, each its own ----------------

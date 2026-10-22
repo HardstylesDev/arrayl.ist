@@ -189,7 +189,7 @@ loadGame = function () {
 // the tent on Main Street, instead of a door: canvas, poles, the flap opening as you walk up, a little fire
 function drawTent(it, t) {
   const x = it.x, y = it.y, open = clamp(it.openT || 0, 0, 1);
-  if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near ? 0.06 : -0.04), 0, 1);
+  if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near && !it.locked ? 0.06 : -0.04), 0, 1);   // (a locked door stays shut)
   ctx.save(); ctx.translate(x, y); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.lineJoin = 'round';
   ctx.fillStyle = '#5a7a3a'; ctx.beginPath(); ctx.moveTo(-110, 0); ctx.lineTo(-10, -150); ctx.lineTo(110, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#7a9a4a'; ctx.beginPath(); ctx.moveTo(-10, -150); ctx.lineTo(110, 0); ctx.lineTo(60, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
