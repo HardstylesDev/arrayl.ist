@@ -14,7 +14,10 @@ const { zone, hub, Builder, mulberry } = RustyPants;
 function chimney(b, w, h, o) {
   b.flat(140);
   b.block(-60, -h - 200, 60, h + 58, 'plate');     // taller than the cliff, so the way out is over the lip, not back over the wall
-  b.flat(w, o); b.cliff(-h);
+  b.flat(w, o);
+  // a tall chimney gets a girder against the plate to land on every 320 px or so: one slip no longer drops you to the floor
+  const n = Math.floor(h / 320); for (let k = 1; k <= n; k++) b.platform(-w, -Math.round(h * k / (n + 1)), 70);
+  b.cliff(-h);
   return b;
 }
 // climb a cliff of height h on girders that zigzag up beside it; you come out on top
@@ -382,7 +385,9 @@ const CLIMBS = {
     for (let k = 1; k <= n; k++) { const left = (n - k) % 2 === 0; at(b, X + (left ? 30 : 250), Y - k * s, () => b.platform(0, 0, 140, { phase: { period: 3.2, on: 2.2, off: k * 0.8 } })); } } },
   chimney:  { w: 230, ok: H => H >= 300, build(b, X, Y, H) {
     // a wall hanging down under the lip: wall-jump between it and the shaft's outer wall
-    b.chains.push({ kind: 'block', closed: true, style: 'plate', pts: [[X - 60, Y - H], [X, Y - H], [X, Y - 142], [X - 60, Y - 142]] }); } },
+    b.chains.push({ kind: 'block', closed: true, style: 'plate', pts: [[X - 60, Y - H], [X, Y - H], [X, Y - 142], [X - 60, Y - 142]] });
+    // a tall one gets a girder to land on every 320 px or so (one slip no longer drops you all the way down)
+    const n = Math.floor(H / 320); for (let k = 1; k <= n; k++) b.chains.push({ kind: 'oneway', pts: [[X, Y - H * k / (n + 1)], [X + 70, Y - H * k / (n + 1)]], style: 'girder', phase: null, sw: null, inv: false, col: 0 }); } },
   rope:     { w: 300, ok: H => H >= 300 && H <= 760, build(b, X, Y, H) { at(b, X + 90, Y, () => b.rope(0, -H - 130, H + 30, { chain: !!b.chainy })); } },
   spring:   { w: 360, ok: H => H >= 300 && H <= 620, build(b, X, Y, H) { at(b, X + 200, Y, () => b.spring(0, Math.sqrt(2 * 2300 * (H + 190))).gears(4, -150, -H * 0.4, -150, -H * 0.9)); } },
   elevator: { w: 320, ok: H => H >= 300 && H <= 1100, build(b, X, Y, H) { at(b, X + 6, Y, () => b.mover(0, -40, 170, 0, -(H - 40), { period: 3 + H / 240 })); } },
@@ -428,6 +433,19 @@ function map(storeys, o) {
       let yb = -Infinity; for (const kk of [k - 1, k, k + 1]) if (bots[i + 1].has(kk)) yb = Math.max(yb, bots[i + 1].get(kk)); if (yb === -Infinity) continue;
       const top = oy[i + 1] + yb - oy[i] - 20; c.pts[0][1] = c.pts[1][1] = Math.min(c.pts[2][1] - 40, top); } });
     S[0].chains.forEach(c => { delete c.base; }); if (S[0].cur) delete S[0].cur.base; S[0].haz.forEach(h => { delete h.base; });
+    // a step inside a storey (a cliff up or down) has no face of its own once the ground is slabs: put one in, from the
+    // higher ground down to the lower ground's slab, or a chimney has only one wall to climb. (Put in after the storeys
+    // are stacked, so it never changes how they stack: it sits in columns already kept clear for that lower slab.)
+    S.forEach((sb, i) => {
+      if (!i) return;
+      const gs = sb.chains.filter(c => c.kind === 'ground' && c.pts.length > 1);
+      for (let j = 1; j < gs.length; j++) {
+        const a = gs[j - 1].pts, b2 = gs[j], pa = a[a.length - 1], pb = b2.pts[0];
+        if (Math.abs(pa[0] - pb[0]) > 4 || Math.abs(pa[1] - pb[1]) < 60 || b2.face !== undefined) continue;
+        const up = pb[1] < pa[1], hi = Math.min(pa[1], pb[1]), lo = Math.max(pa[1], pb[1]), x0 = up ? pb[0] : pa[0] - 40;
+        sb.chains.push({ kind: 'block', closed: true, style: 'edge', pts: [[x0, hi + 6], [x0 + 40, hi + 6], [x0 + 40, lo + SLAB - 20], [x0, lo + SLAB - 20]] });
+      }
+    });
     // the climbs
     let last = null;
     S.forEach((sb, i) => {

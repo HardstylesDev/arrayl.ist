@@ -381,6 +381,15 @@ console.log('physics');
     ok(!any, 'storm: never any lightning in the town'); }
 }
 
+{ // a step inside a stacked storey has a face: Treetop Tumble's chimney has its outer wall all the way up (it used to be
+  // missing between the two slabs, leaving one wall, which on purpose cannot be climbed); and tall chimneys get girders
+  const lv = LEVELS.find(l => l.id === 'gv3'), s = new Sim(lv, {}); let holes = 0;
+  for (let y = -1720; y >= -2320; y -= 40) if (!s.ray(330, y, 400, y)) holes++;
+  ok(holes === 0, `Treetop Tumble: the chimney's outer wall is solid all the way up (${holes} gaps)`);
+  const girders = s.L.chains.filter(c => c.kind === 'oneway' && c.pts[0][0] >= 130 && c.pts[0][0] <= 160 && c.pts[0][1] < -1800 && c.pts[0][1] > -2300).length;
+  ok(girders >= 1, `   and a girder halfway up to land on (${girders})`);
+}
+
 // dying in a boss arena puts you back inside it, against a boss at full health (not outside a locked shutter)
 // the heavy guns: the rifle and minigun shred a beetle, one rocket clears a group of three, and a rocket at your feet
 // throws you high without hurting you

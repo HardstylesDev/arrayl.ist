@@ -1607,7 +1607,8 @@ function drawLever(it, t) {
   }
 }
 function drawSign(sg) {
-  ctx.font = '600 17px Fredoka, sans-serif';
+  // (set the alignment too: something drawn before can leave the text centred, which shoves it off the board)
+  ctx.font = '600 17px Fredoka, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   // the wrapped lines are kept on the sign (measuring text every frame adds up); redone if the controls change
   // or the font finishes loading
   const mode = (IN.touchMode ? 1 : 0) + (document.fonts && document.fonts.status === 'loaded' ? 2 : 0);
