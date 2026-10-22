@@ -106,7 +106,7 @@ function syncBossBar() {
 }
 // rounds left in a gun's mag, or -1 while it reloads ('' for a gun without one)
 const magLeft = (P, w) => !WEAPONS[w].mag ? '' : P.reloadT && P.reloadT[w] > 0 ? -1 : P.mag && P.mag[w] !== undefined ? P.mag[w] : WEAPONS[w].mag;
-const magText = (P, w) => magLeft(P, w) < 0 ? 'reload' : '•'.repeat(magLeft(P, w));
+const magText = (P, w) => { const n = magLeft(P, w); return n < 0 ? 'reload' : WEAPONS[w].mag > 8 ? `${n}/${WEAPONS[w].mag}` : '•'.repeat(n); };
 function syncGunbar(force) {
   const s = G.sim; if (!s) return;
   const P = s.P, sig = P.gun + GUNS.map(w => P.has[w] ? 'i' : '-').join(',');
@@ -231,7 +231,7 @@ function openShop(from, at) {
     const free = w === 'pistol' || w === 'knife';
     const toggle = () => { if (held) SAVE.loadout = lo.filter(q => q !== w); else if (lo.length >= LOAD_MAX) { SFX.deny(); shopFlash('Your hands are full: stow one first'); return; } else lo.push(w); SFX.swap(); saveGame(); openShop(); };
     const lv = SAVE.gunLv[w] || 0, tune = own ? `<div class="lvl">${Array.from({ length: GUN_LV_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>` + (lv < GUN_LV_MAX ? `<button class="btn tune">🔧 Tune up · ⚙ ${gunLvCost(w, lv)}</button>` : '<em>fully tuned</em>') : '';
-    const c = card(pic, d.name, d.tip, (d.melee ? '<em>melee</em>' : '<em>endless ammo</em>') + tune, own ? (held ? '🎒 Carrying · Stow' : '🗄 In locker · Carry') : w === 'pistol' ? 'Found in Daisy Downs' : `Buy · ⚙ ${d.cost}`, own ? false : free || (SAVE.gears < d.cost && 'poor'), own ? toggle : () => buy(d.cost, () => { SAVE.guns[w] = true; carry(w); }, d.name, { cat: 'gun', key: w }));
+    const c = card(pic, d.name, d.tip, (d.melee ? '<em>melee</em>' : d.mag ? `<em>${d.mag} rounds · ${d.reload}s reload</em>` : '<em>endless belt</em>') + tune, own ? (held ? '🎒 Carrying · Stow' : '🗄 In locker · Carry') : w === 'pistol' ? 'Found in Daisy Downs' : `Buy · ⚙ ${d.cost}`, own ? false : free || (SAVE.gears < d.cost && 'poor'), own ? toggle : () => buy(d.cost, () => { SAVE.guns[w] = true; carry(w); }, d.name, { cat: 'gun', key: w }));
     if (own) c.classList.add('owned'); if (held) c.classList.add('cur');
     const tb = c.querySelector('.tune'); if (tb) tb.onclick = () => { auInit(); const cost = gunLvCost(w, lv); buy(cost, () => { SAVE.gunLv[w] = lv + 1; }, `${d.name} tune-up ${'★'.repeat(lv + 1)}`, { cat: 'gun', key: w, tune: true }); };
     guns.appendChild(c);

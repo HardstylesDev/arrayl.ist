@@ -50,8 +50,9 @@ const TROOP = {
 const TROOP_ARMS = ['gun', 'shield', 'rifle', 'brute'];
 /* ---------------- weapons, upgrades, pants ----------------
    Melee weapons (melee: true) swing an arc in front of you: reach px, arc radians wide. Guns fire bullets
-   (pellets per shot, spread), or a beam that goes straight through every enemy in a line. Ammo is endless, but a gun
-   with a mag (shots) has to stop and reload (seconds) when it runs dry, or once you have held fire for a moment. */
+   (pellets per shot, spread), or a beam that goes straight through every enemy in a line. There is no ammo to find:
+   a gun's mag (rounds) refills by itself, taking reload seconds, when it runs dry, or once you have held fire for a
+   moment (and pulling the trigger with rounds left calls that top-up off). The minigun's belt never runs out. */
 const WEAPONS = {
   knife:   { name: 'Scrap Knife', key: 1, melee: true, rate: 0.22, reach: 54, arc: 1.9, dmg: 1, cost: 0,
              tip: 'Your trusty blade. Quick little stabs, up close.' },
@@ -59,27 +60,27 @@ const WEAPONS = {
              tip: 'A wide chopping swing. Two hits does most scrap.' },
   sword:   { name: 'Neon Sword', key: 3, melee: true, rate: 0.4, reach: 88, arc: 2.6, dmg: 3, cost: 380, deflect: true,
              tip: 'Long reach, big damage, and a swing that knocks laser shots right out of the air.' },
-  pistol:  { name: 'Rusty Pistol', key: 4, rate: 0.19, speed: 1500, dmg: 1, spread: 0.02, life: 0.85, cost: 0,
+  pistol:  { name: 'Rusty Pistol', key: 4, mag: 12, reload: 1.0, rate: 0.19, speed: 1500, dmg: 1, spread: 0.02, life: 0.85, cost: 0,
              tip: 'Accurate but weak: good for popping drones on the run.' },
-  deagle:  { name: 'Desert Eagle', key: 5, rate: 0.55, speed: 2200, dmg: 4, spread: 0, life: 0.9, cost: 220, recoil: 640,
+  deagle:  { name: 'Desert Eagle', key: 5, mag: 7, reload: 1.4, rate: 0.55, speed: 2200, dmg: 4, spread: 0, life: 0.9, cost: 220, recoil: 640,
              tip: 'A hand cannon. Slow, but hits like a truck. Fire it in mid-air and the kick shoves you the other way: aim down for a boost.' },
   revolver: { name: 'Six-Shooter', key: '=', rate: 0.085, speed: 1800, dmg: 2, spread: 0.03, life: 0.85, cost: 260, mag: 6, reload: 1.6,
              tip: 'Six shots as fast as you can pull the trigger, each one twice a pistol round. Then a long reload.' },
-  uzi:     { name: 'Uzi', key: 6, rate: 0.06, speed: 1550, dmg: 0.5, spread: 0.13, life: 0.7, cost: 420,
+  uzi:     { name: 'Uzi', key: 6, mag: 32, reload: 1.3, rate: 0.06, speed: 1550, dmg: 0.5, spread: 0.13, life: 0.7, cost: 420,
              tip: 'Hold to spray. Wild spread, huge fire rate: mows down crowds without slowing you down.' },
-  shotgun: { name: 'Scattergun', key: 7, rate: 0.7, speed: 1500, dmg: 1, pellets: 6, spread: 0.24, life: 0.34, cost: 320, recoil: 460,
+  shotgun: { name: 'Scattergun', key: 7, mag: 6, reload: 1.8, rate: 0.7, speed: 1500, dmg: 1, pellets: 6, spread: 0.24, life: 0.34, cost: 320, recoil: 460,
              tip: 'Six pellets at once. Devastating up close, and the kick is a decent mid-air boost.' },
-  laser:   { name: 'Laser Rifle', key: 8, rate: 0.55, beam: true, dmg: 2, range: 1400, cost: 520,
+  laser:   { name: 'Laser Rifle', key: 8, mag: 8, reload: 1.5, rate: 0.55, beam: true, dmg: 2, range: 1400, cost: 520,
              tip: 'An instant beam that cuts through every enemy in a line, and hits targets miles away.' },
-  rifle:   { name: 'Assault Rifle', key: 9, rate: 0.1, speed: 1900, dmg: 1, spread: 0.035, life: 0.8, cost: 480,
+  rifle:   { name: 'Assault Rifle', key: 9, mag: 30, reload: 1.5, rate: 0.1, speed: 1900, dmg: 1, spread: 0.035, life: 0.8, cost: 480,
              tip: 'Fast, accurate, fully automatic. The all-rounder.' },
-  repeater: { name: 'Lever Repeater', key: '[', rate: 0.85, speed: 2700, dmg: 5, spread: 0, life: 1.15, cost: 640, recoil: 560,
+  repeater: { name: 'Lever Repeater', key: '[', mag: 8, reload: 2.0, rate: 0.85, speed: 2700, dmg: 5, spread: 0, life: 1.15, cost: 640, recoil: 560,
              tip: 'Work the lever, one heavy round at a time. Huge damage, reaches right across the screen, and it kicks like a mule.' },
   // spin: seconds to spin up to full rate (it starts slow); it drags at your feet while it fires
   minigun: { name: 'Minigun', key: 0, rate: 0.045, speed: 1700, dmg: 0.7, spread: 0.1, life: 0.75, cost: 780, spin: 0.7,
              tip: 'Spins up, then never stops. A wall of lead, but it slows you down while it fires.' },
   // rocket: the blast radius. It never hurts you, so fire it at your feet for a rocket jump
-  rpg:     { name: 'Rocket Launcher', key: '-', rate: 1.1, speed: 820, dmg: 7, spread: 0, rocket: 140, life: 2.2, cost: 900, recoil: 260,
+  rpg:     { name: 'Rocket Launcher', key: '-', mag: 3, reload: 2.4, rate: 1.1, speed: 820, dmg: 7, spread: 0, rocket: 140, life: 2.2, cost: 900, recoil: 260,
              tip: 'One rocket, one big bang: everything round where it lands. Aim at your feet for a rocket jump (it will not hurt you).' },
 };
 const GUNS = ['knife', 'machete', 'sword', 'pistol', 'deagle', 'revolver', 'uzi', 'shotgun', 'laser', 'rifle', 'repeater', 'minigun', 'rpg'];
@@ -730,7 +731,7 @@ class Sim {
     const gw = WEAPONS[P.gun];
     if (gw && gw.spin) { P.spin = inp.fire ? Math.min(1, (P.spin || 0) + DT / gw.spin) : Math.max(0, (P.spin || 0) - DT * 1.5); if (inp.fire && P.g && Math.abs(P.gs) > 420) P.gs -= sgn(P.gs) * 900 * DT; } else P.spin = 0;
     this.reload(inp.fire);
-    if (inp.fire && P.cool <= 0 && P.gun && !(P.reloadT[P.gun] > 0)) this.fire(inp.aim);
+    if (inp.fire && P.cool <= 0 && P.gun && !(P.reloadT[P.gun] > 0 && !(P.mag[P.gun] > 0))) this.fire(inp.aim);
     P.ropeCD -= DT; P.ledgeCD -= DT;
     if (tap.grapple && this.up.grapple && !P.rope && !P.mantle) this.fireGrapple(inp.aim);
     if (tap.dash && this.up.dash && P.dashes > 0 && !P.rope && !P.ledge && !P.mantle) this.dash(ix, inp);
@@ -1154,7 +1155,7 @@ class Sim {
   fire(aim) {
     const P = this.P, w = this.gunStat(P.gun);
     P.cool = w.rate + (w.spin ? (1 - (P.spin || 0)) * 0.22 : 0); P.shootT = 0.18; P.lastShot = 0;
-    if (w.mag) { const left = (P.mag[P.gun] ?? w.mag) - 1; P.mag[P.gun] = left; if (left <= 0) this.startReload(P.gun); }
+    if (w.mag) { P.reloadT[P.gun] = 0; const left = (P.mag[P.gun] ?? w.mag) - 1; P.mag[P.gun] = left; if (left <= 0) this.startReload(P.gun); }
     // from the shoulder out to the muzzle: the game passes in where the drawn gun is (inp.gun); without it, a fixed guess
     const m = this.inp.gun, u = this.upVec(), sx = m ? P.x + m.ox : P.x + u.x * 20, sy = m ? P.y + m.oy : P.y + u.y * 20;
     if (w.melee) return this.swing(w, aim, sx, sy);
@@ -1180,7 +1181,7 @@ class Sim {
     const P = this.P; P.lastShot += DT;
     for (const k in P.reloadT) if (P.reloadT[k] > 0 && (P.reloadT[k] -= DT) <= 0) { P.mag[k] = WEAPONS[k].mag; this.emit('reloaded', { w: k, x: P.x, y: P.y }); }
     const w = WEAPONS[P.gun];
-    if (w && w.mag && !firing && P.lastShot > 0.5 && (P.mag[P.gun] ?? w.mag) < w.mag && !(P.reloadT[P.gun] > 0)) this.startReload(P.gun);
+    if (w && w.mag && !firing && P.lastShot > 0.8 && (P.mag[P.gun] ?? w.mag) < w.mag && !(P.reloadT[P.gun] > 0)) this.startReload(P.gun);
   }
   startReload(k) { const P = this.P; P.reloadT[k] = this.gunStat(k).reload; this.emit('reload', { w: k, x: P.x, y: P.y }); }
   // a melee swing: everything within reach and inside the arc in front of you gets hit (the sword also bats away laser bolts)

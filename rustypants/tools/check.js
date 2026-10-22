@@ -302,6 +302,21 @@ console.log('physics');
   ok(left < 6 && q.P.mag.revolver === 6, `six-shooter tops up when you stop firing (${left} -> ${q.P.mag.revolver})`);
   ok(WEAPONS.revolver.dmg > WEAPONS.pistol.dmg, 'six-shooter hits harder than the pistol');
 }
+{ // every gun but the minigun has a mag: hold fire and it runs dry, stops for its reload, then fires again
+  for (const w of GUNS_T.filter(k => !WEAPONS[k].melee)) {
+    const W = WEAPONS[w], s = new Sim(track(b => b.flat(4000)), { guns: { [w]: true } }); s.P.gun = w; const at = [];
+    for (let i = 0; i < 12 / DT; i++) { s.step(inp({ fire: true, aim: -0.6 })); for (const e of s.ev) if (e.k === 'shot') at.push(i * DT); s.ev.length = 0; }
+    const gap = Math.max(...at.slice(1).map((t, i) => t - at[i]));
+    if (W.mag) ok(at.length > W.mag && gap >= W.reload * 0.85, `${W.name}: ${W.mag} rounds, then a ${gap.toFixed(2)}s reload`);
+    else ok(gap < W.rate * 2 + 0.25, `${W.name}: never stops to reload (longest gap ${gap.toFixed(2)}s)`);
+  }
+  // a top-up starts once you let go, and pulling the trigger again (rounds left) calls it off at once
+  const s = new Sim(track(b => b.flat(4000)), { guns: { pistol: true } }); s.P.gun = 'pistol';
+  for (let i = 0; i < 0.5 / DT; i++) s.step(inp({ fire: true, aim: -0.6 }));
+  for (let i = 0; i < 1 / DT; i++) s.step(inp({}));
+  const topping = s.P.reloadT.pistol > 0; s.ev.length = 0; s.step(inp({ fire: true, aim: -0.6 }));
+  ok(topping && s.ev.some(e => e.k === 'shot'), 'pulling the trigger calls off a top-up reload');
+}
 { // the lever repeater: slow, but one round does what five pistol rounds do, and it kicks in mid-air
   const s = new Sim(track(b => b.flat(3000), 1500), { guns: { repeater: true } }); s.P.gun = 'repeater';
   for (let i = 0; i < 40; i++) { const c = inp({ jump: true }); if (i === 0) c.tap.jump = true; s.step(c); }

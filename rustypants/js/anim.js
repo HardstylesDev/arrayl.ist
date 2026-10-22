@@ -184,7 +184,9 @@ function animPose(s) {
   if (aiming) { la = P.aim - (P.ang + ANIM.rot); if (f < 0) la = Math.PI - la; while (la > Math.PI) la -= TAU; while (la < -Math.PI) la += TAU; }
   const W = WEAPONS[P.gun], swing = W && W.melee && P.swingT > 0 ? 1 - P.swingT / Math.min(0.2, W.rate * 0.8) : null;
   const kick = W && !W.melee && P.shootT > 0 ? Math.pow(P.shootT / 0.18, 2) * (W.recoil || W.pellets ? 1.6 : 1) : 0;
-  return Object.assign({}, C, { legs: C.legs, arms: C.arms, face: f, hairOff: ANIM.hairOff, aim: la, gun: P.gun, swing, kick, pants: SAVE.wear, hurt: P.inv > 1.1, flash: G.muzzle > 0 });
+  // reloading: the gun dips down and comes back up over the reload
+  const rt = W && W.mag && P.reloadT && P.reloadT[P.gun] > 0 ? P.reloadT[P.gun] / W.reload : 0, reload = rt > 0 ? Math.sin(clamp(1 - rt, 0, 1) * Math.PI) : 0;
+  return Object.assign({}, C, { legs: C.legs, arms: C.arms, face: f, hairOff: ANIM.hairOff, aim: la, gun: P.gun, swing, kick, reload, pants: SAVE.wear, hurt: P.inv > 1.1, flash: G.muzzle > 0 });
 }
 // local robot frame -> world
 function animToWorld(s, lx, ly) {

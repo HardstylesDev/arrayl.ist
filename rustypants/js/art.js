@@ -1006,7 +1006,7 @@ function drawBot(g, p) {
     }
   } else if (p.gun && p.aim !== null && p.aim !== undefined) {
     // a gun points dead along the aim, and kicks up and back when it fires
-    const kick = p.kick || 0, a = p.aim - kick * 0.32 * (Math.cos(p.aim) < 0 ? -1 : 1);
+    const kick = p.kick || 0, a = p.aim - (kick * 0.32 - (p.reload || 0) * 0.7) * (Math.cos(p.aim) < 0 ? -1 : 1);
     const h = arm([Math.PI / 2 - a, kick * 0.5 * (Math.cos(p.aim) < 0 ? -1 : 1)], false);
     g.save(); g.translate(h[0], h[1]); g.rotate(a); g.translate(-kick * 4, 0); if (Math.cos(p.aim) < 0) g.scale(1, -1); drawGun(g, p.gun, p.flash); g.restore();
   } else {
