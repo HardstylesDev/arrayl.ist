@@ -386,9 +386,10 @@ function customEnd() {
     nextLabel: 'Workshop ▶', next: () => openEditor(null, lv.text), door: 'editor', retry: () => { lv.geo = null; startLevel(lv); } });
 }
 
-/* ---------------- co-op: Nutsy ----------------
-   Player two is Nutsy the squirrel-bot: a second controller (or, with one controller, the controller while Rusty is on
-   the keyboard; with none, the arrow keys and / or Enter to jump). Nutsy cannot be hurt and glides with JUMP held. */
+/* ---------------- co-op: Cinder ----------------
+   Player two is Cinder, the kung-fu bot: a second controller (or, with one controller, the controller while Rusty is on
+   the keyboard; with none, the arrow keys, / or Enter to jump and . to punch). Cinder cannot be hurt; he punches with
+   fire, jumps again in mid-air, and DOWN + punch in the air is a diving kick. */
 const IN2 = { prev: [], tap: {}, keys: new Set() };
 function readInput2() {
   const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(p => p && p.connected) : [];
@@ -399,52 +400,40 @@ function readInput2() {
     inp.left = ax < -0.35 || b(14); inp.right = ax > 0.35 || b(15); inp.up = ay < -0.6 || b(12); inp.down = ay > 0.5 || b(13) || b(1); inp.jump = b(0);
     if (b(0) && !was(0)) IN2.tap.jump = true; if ((b(3) && !was(3)) || (inp.up && !IN2.upWas)) IN2.tap.up = true; IN2.upWas = inp.up;
     if (b(6) && !was(6)) IN2.tap.dash = true;
+    inp.fire = b(2) || b(7);
     if (b(9) && !was(9)) pauseGame();
     IN2.prev = p.buttons.map(x => x.pressed);
   }
-  const k = IN2.keys; inp.left = inp.left || k.has('arrowleft'); inp.right = inp.right || k.has('arrowright'); inp.up = inp.up || k.has('arrowup'); inp.down = inp.down || k.has('arrowdown'); inp.jump = inp.jump || k.has('/') || k.has('enter');
+  const k = IN2.keys; inp.left = inp.left || k.has('arrowleft'); inp.right = inp.right || k.has('arrowright'); inp.up = inp.up || k.has('arrowup'); inp.down = inp.down || k.has('arrowdown'); inp.jump = inp.jump || k.has('/') || k.has('enter'); inp.fire = inp.fire || k.has('.');
   return inp;
 }
 const coopOn = () => !!PR().coop;
 addEventListener('keydown', e => {
   if (!coopOn() || G.mode !== 'play' || G.paused || e.repeat) return; const k = e.key.toLowerCase();
-  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', '/', 'enter'].includes(k)) { IN2.keys.add(k); if (k === '/' || k === 'enter') IN2.tap.jump = true; if (k === 'arrowup') IN2.tap.up = true; e.preventDefault(); }
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', '/', 'enter', '.'].includes(k)) { IN2.keys.add(k); if (k === '/' || k === 'enter') IN2.tap.jump = true; if (k === 'arrowup') IN2.tap.up = true; e.preventDefault(); }
 });
 addEventListener('keyup', e => IN2.keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => IN2.keys.clear());
-// Nutsy, drawn in the world: runs, hops, and spreads that big tail to glide
-const NUT = { face: 1, run: 0 };
-function drawNutsy(s, t) {
+// Cinder, drawn in the world: runs, jabs (left, right, left...), flips on his flame jump, plunges on a dive
+const CIN = { face: 1, run: 0, fist: 1, last: 0 };
+function drawCinder(s, t) {
   const P = s.P2; if (!P) return;
   if (P.inv > 0 && Math.floor(t * 20) % 2 && P.inv < 0.9) return;
-  if (Math.abs(P.vx) > 20) NUT.face = P.vx > 0 ? 1 : -1;
-  NUT.run += (P.g ? Math.abs(P.gs || P.vx) : 0) * G.frameDt * 0.05;
-  const glide = P.glide, air = !P.g, f = NUT.face, hop = P.g ? Math.abs(Math.sin(NUT.run)) * 4 * Math.min(1, Math.abs(P.gs) / 200) : 0;
-  ctx.save(); ctx.translate(P.x, P.y + 16 - hop); ctx.scale(f * 0.95, 0.95); if (P.g) ctx.rotate(P.ang * f);
-  ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
-  // the tail: curled behind normally, fanned out like a parachute when gliding
-  ctx.save(); if (glide) { ctx.translate(-4, -30); ctx.rotate(-1.2 + Math.sin(t * 9) * 0.05); ctx.scale(1.25, 1.25); ctx.translate(4, 30); } else if (air) { ctx.translate(-6, -10); ctx.rotate(-0.4); ctx.translate(6, 10); }
-  ctx.beginPath(); ctx.moveTo(-8, -10); ctx.bezierCurveTo(-40, -6, -44, -40, -26, -50); ctx.bezierCurveTo(-8, -60, -6, -36, -18, -32); ctx.bezierCurveTo(-30, -28, -22, -16, -8, -18); ctx.closePath();
-  ctx.fillStyle = '#e07a35'; ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = '#ffb066'; ctx.lineWidth = 2; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-24 + i * 3, -24 - i * 6, 5, 0, Math.PI); ctx.stroke(); }
+  if (Math.abs(P.vx) > 20 && !P.dive) CIN.face = P.vx > 0 ? 1 : -1;
+  if (P.swingT > 0 && P.swingT > CIN.last) CIN.fist = 3 - CIN.fist; CIN.last = P.swingT;
+  const sp = P.g ? Math.abs(P.gs || P.vx) : 0; CIN.run += sp * G.frameDt * 0.045;
+  const punch = P.swingT > 0 ? Math.sin(clamp(1 - P.swingT / 0.13, 0, 1) * Math.PI) : 0;
+  const flip = !P.g && P.dj === 0 && !P.dive && P.vy < 200 ? clamp((t - (CIN.flipT || t)) * 9, 0, TAU) : 0;
+  if (P.dj === 1 || P.g) CIN.flipT = null; else if (CIN.flipT == null && P.dj === 0) CIN.flipT = t;
+  ctx.save(); ctx.translate(P.x, P.y + PH_R2);
+  if (P.g) ctx.rotate(P.ang);
+  ctx.scale(CIN.face * 0.95, 0.95);
+  if (flip && flip < TAU) { ctx.translate(0, -34); ctx.rotate(flip); ctx.translate(0, 34); }
+  drawCinderFig(ctx, { t, run: CIN.run, moving: P.g && sp > 40, air: !P.g, punch, fist: CIN.fist, kick: P.dive ? 1 : 0, stance: P.dive ? 'dive' : 'guard', flame: P.dive ? 1.4 : 0.8 + punch * 0.6 });
   ctx.restore();
-  ctx.fillStyle = '#b9b0a2'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
-  // feet (running), body, arms out when gliding
-  const lg = P.g ? Math.sin(NUT.run) * 6 : 3;
-  ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(-5 + lg, -1, 6, 3, 0, 0, TAU); ctx.ellipse(6 - lg, -1, 6, 3, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#b9b0a2'; ctx.beginPath(); ctx.ellipse(0, -14, 12, 14, 0, 0, TAU); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#f4ece0'; ctx.beginPath(); ctx.ellipse(3, -12, 6, 8, 0, 0, TAU); ctx.fill();
-  if (glide) { ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-6, -18); ctx.lineTo(-20, -26); ctx.moveTo(8, -18); ctx.lineTo(22, -26); ctx.stroke(); }
-  ctx.strokeStyle = INK; ctx.lineWidth = 3;
-  ctx.fillStyle = '#b9b0a2'; ctx.beginPath(); ctx.arc(4, -36, 12, 0, TAU); ctx.fill(); ctx.stroke();
-  for (const ex of [-4, 8]) { ctx.beginPath(); ctx.moveTo(ex - 4, -44); ctx.lineTo(ex, -56); ctx.lineTo(ex + 4, -44); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(9, -38, 5, 0, TAU); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(10.5, -38, 2.4, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#5a3a28'; ctx.beginPath(); ctx.arc(15, -33, 2.2, 0, TAU); ctx.fill();
-  ctx.restore();
-  // a little "2P" tag
-  ctx.save(); ctx.font = '400 13px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('2P', P.x, P.y - 52); ctx.fillStyle = '#ff9a3c'; ctx.fillText('2P', P.x, P.y - 52); ctx.restore();
+  ctx.save(); ctx.font = '400 13px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('2P', P.x, P.y - 96); ctx.fillStyle = '#ff9a3c'; ctx.fillText('2P', P.x, P.y - 96); ctx.restore();
 }
+const PH_R2 = 16;
 
 /* ---------------- the jukebox (a door on Main Street) ----------------
    Every song in every version, by place. Clicking a version plays it straight away (JUKE.preview, over everything);

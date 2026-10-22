@@ -14,6 +14,8 @@ const cheating = () => Object.keys(SAVE.cheats.on).some(k => SAVE.cheats.on[k] &
 function startLevel(which, keep) {
   auInit();
   const lv = typeof which === 'number' ? LEVELS[which] : which;
+  // a story scene that belongs before this level, the first time (js/saga.js)
+  if (!keep && !lv.daily && !lv.custom && sagaBefore(lv, () => startLevel(which, keep))) return;
   if (!keep) { G.rush = null; G.parent = null; G.challenge = null; }
   styleReset();
   G.level = lv; G.idx = lv.i; G.hub = false; G.sim = new Sim(lv, simOpts()); ghostStart(lv);

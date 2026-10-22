@@ -4,7 +4,9 @@
    draw() places the cast with ease()/hop() over time, in world pixels with the ground at y = 0.
    Space, Enter, a click or a tap finishes the line being typed, or jumps to the next; Skip (or Esc) ends it.
 
-   The story: Chrome Dome, CEO of Megacorp, is "upgrading" Green Valley, which means recycling every scrap robot in it.
+   Act one of the story (chapters 1-6) has been rewritten in js/saga.js, which replaces those scenes and adds new ones
+   (Cinder, Chairman Gilt, Penny's betrayal); the scenes below for chapters 7 on are the old story, still to be redone.
+   The old story: Chrome Dome, CEO of Megacorp, is "upgrading" Green Valley, which means recycling every scrap robot in it.
    His drone snatches Nutsy, Rusty's squirrel-bot best friend. Rusty chases the trail through the Scrapyard and the
    factory to the top floor of Megacorp Labs, beating a boss at the end of each chapter. Gramps runs the shop.
    Part two: the Megacorp Board is still out there, cutting down Maple Hollow to heat its station on Frostbite Peaks.
@@ -399,14 +401,14 @@ STORIES.finale = () => ({ theme: 'winter', len: 22, title: [17.6, 'Peace at last
 } });
 // part three: the Navy and the Air Command
 STORIES.ch7 = () => ({ theme: 'harbor', len: 14, title: [10.6, 'Rainy Harbor', 'Docks, flood gates and Admiral Kraken', 'CHAPTER 7'], lines: [
-  [0.5, 'gramps', "A letter came for you, kid. A soggy one. It's from the Megacorp NAVY."],
+  [0.5, 'chrome', "A letter came. A soggy one, from the Megacorp NAVY. Gilt's airship dropped Gramps on one of their prison ships!"],
   [4.0, 'kraken', 'The Board may have quit, but the Navy NEVER surrenders! Every scrap bot goes to sea!'],
   [8.0, 'nutsy', 'Do you think he gets seasick?'],
   [9.4, 'rusty', "Let's find out."],
 ], draw(t) {
   stageCam(0, -80);
   bossProp('kraken', 380, 0, { hy: -380 + Math.sin(t * 1.5) * 12, who: 'kraken' });
-  gramps(-480, 0, {}); nutsy(-170, 0, { face: 1 });
+  bossProp('ceo', -480, 0, { cy: -230 + Math.sin(t * 2) * 8, who: 'chrome' }); nutsy(-170, 0, { face: 1 });
   rusty(t < 10.6 ? -290 : ease(-290, 900, 10.6, 13.6, t), 0, t < 9.4 ? 'stand' : t < 10.6 ? 'point' : 'run', { face: 1 });
   emote('kraken', 'angry', 4, 7.6); emote('nutsy', '?', 8, 9.4);
 } });
@@ -1523,7 +1525,8 @@ const THEATER = [
 ];
 
 /* ---------------- the engine ---------------- */
-function stageCam(x, y) { cam.z = Math.min(W / 1200, H / 720) * 1.05; cam.x = x; cam.y = y - H * 0.16 / cam.z; }
+// the stage camera: centred on world (x, y), zoom 1 fits about 1200 x 720 of the stage on screen
+function stageCam(x, y, zoom) { cam.z = Math.min(W / 1200, H / 720) * 1.05 * (zoom || 1); cam.x = x; cam.y = y - H * 0.16 / cam.z; }
 function playStory(id, done) {
   auInit();
   STORY.id = id; STORY.def = STORIES[id](); STORY.t = 0; STORY.done = done; STORY.line = -1; STORY.chars = 0; STORY.talk = null; STORY.pos = {}; STORY.fx = {}; STORY.shake = 0;
@@ -1584,6 +1587,8 @@ function storyRender() {
   ctx.restore();
   // the second adventure's weather (petals, marine snow, candle dust, confetti), in front of the stage
   if (D.theme === 'blossom' || D.theme === 'abyss' || D.theme === 'manor' || D.theme === 'carnival') drawWeather(D.theme, camNow, G.t);
+  // and the scene's own screen effects on top (fades, captions, tints: js/saga.js)
+  if (D.over) { ctx.save(); D.over(STORY.t); ctx.restore(); }
 }
 // a speaker's face for the dialog box
 function drawPortrait(c, who) {

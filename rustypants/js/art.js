@@ -1466,6 +1466,81 @@ function muzzle(g, x, s) {
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 
+/* ---------------- Cinder: the kung-fu bot with the fire fists (co-op player two, and in the story) ----------------
+   Drawn from the feet up, facing right. c: { run (phase), air, punch (0..1, the jab going out), fist (1 or 2: which
+   hand), kick (0..1), stance ('guard', 'stand', 'bow', 'arms', 'sad', 'dive', 'hurt', 'knee'), look (head turn),
+   flame (how hot the fists burn, 0..1), ember (the cracks glowing, 0..1), t } */
+function drawCinderFig(g, c) {
+  const t = c.t || 0, st = c.stance || 'guard', fl = c.flame === undefined ? 1 : c.flame, run = c.run || 0, moving = !!c.moving;
+  const sw = moving ? Math.sin(run) : 0, bob = moving ? Math.abs(Math.cos(run)) * 3 : Math.sin(t * 2.2) * 0.8;
+  const low = st === 'guard' ? 4 : st === 'knee' ? 22 : st === 'bow' ? 2 : 0, hip = -40 + low - bob;
+  g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+  const INKc = INK, body = '#2c2834', plate = '#3e3848', ember = `rgba(255,${120 + Math.round(60 * Math.sin(t * 7))},40,${0.45 + 0.5 * (c.ember === undefined ? 1 : c.ember)})`;
+  // legs: a wide fighting stance, a running stride, or one leg out in a kick
+  const leg = (s, ang, knee) => {
+    const kx = Math.sin(ang) * 15, ky = Math.cos(ang) * 15, fx = kx + Math.sin(ang + knee) * 16, fy = ky + Math.cos(ang + knee) * 16;
+    g.strokeStyle = INKc; g.lineWidth = 8; g.beginPath(); g.moveTo(s * 4, hip); g.lineTo(s * 4 + kx, hip + ky); g.lineTo(s * 4 + fx, hip + fy); g.stroke();
+    g.strokeStyle = body; g.lineWidth = 4.5; g.stroke();
+    g.fillStyle = '#c8302a'; g.strokeStyle = INKc; g.lineWidth = 2; g.beginPath(); g.arc(s * 4 + kx, hip + ky, 3, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = INKc; g.beginPath(); g.ellipse(s * 4 + fx + 3, hip + fy, 6, 3, 0, 0, TAU); g.fill();
+  };
+  if (c.air && !c.kick) { leg(-1, -0.6, 1.4); leg(1, 0.5, -1.2); }
+  else if (c.kick) { leg(-1, -0.15, 0.2); const k = c.kick; leg(1, 0.2 + k * 1.35, -0.4 + k * 0.4); }
+  else if (moving) { leg(-1, sw * 0.8, Math.max(0, -sw) * 1.1); leg(1, -sw * 0.8, Math.max(0, sw) * 1.1); }
+  else if (st === 'knee') { leg(-1, -0.2, 1.6); leg(1, 1.3, -1.6); }
+  else if (st === 'guard') { leg(-1, -0.42, 0.25); leg(1, 0.4, -0.2); }
+  else { leg(-1, -0.1, 0.05); leg(1, 0.1, -0.05); }
+  // the body: a slim torso in a sleeveless gi, a red sash, ember cracks across the chest
+  const lean = st === 'bow' ? 0.5 : st === 'sad' ? 0.18 : moving ? 0.2 : st === 'guard' ? 0.08 : 0;
+  g.save(); g.translate(0, hip); g.rotate(lean);
+  g.fillStyle = plate; g.strokeStyle = INKc; g.lineWidth = 3; g.beginPath(); g.moveTo(-11, 0); g.lineTo(-14, -34); g.quadraticCurveTo(0, -40, 14, -34); g.lineTo(11, 0); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#e8e0d4'; g.beginPath(); g.moveTo(-13, -33); g.lineTo(2, -8); g.lineTo(-4, -33); g.closePath(); g.fill();
+  g.strokeStyle = ember; g.lineWidth = 2; g.beginPath(); g.moveTo(4, -30); g.lineTo(8, -22); g.lineTo(5, -16); g.lineTo(9, -9); g.stroke();
+  g.fillStyle = '#c8302a'; g.strokeStyle = INKc; g.lineWidth = 2.5; g.fillRect(-12, -6, 24, 6); g.strokeRect(-12, -6, 24, 6);
+  g.beginPath(); g.moveTo(-10, 0); g.quadraticCurveTo(-18 - sw * 3, 8, -22 - sw * 4, 16 + Math.sin(t * 6) * 2); g.lineWidth = 4; g.strokeStyle = INKc; g.stroke(); g.strokeStyle = '#c8302a'; g.lineWidth = 2.5; g.stroke();
+  // arms: guard up, a jab out, crossed, or hanging; each fist wrapped and on fire
+  const fists = [];
+  const arm = (side, sx, sy, ex, ey, hx, hy) => {
+    g.strokeStyle = INKc; g.lineWidth = 7; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.lineTo(hx, hy); g.stroke();
+    g.strokeStyle = body; g.lineWidth = 4; g.stroke(); fists.push([hx, hy, side]);
+  };
+  const pk = c.punch || 0, which = c.fist || 1;
+  if (st === 'arms') { arm(0, -8, -30, 6, -20, 12, -24); arm(1, 8, -30, -4, -20, -10, -24); }
+  else if (st === 'sad' || st === 'hurt') { arm(0, -8, -30, -12, -16, -12, -4); arm(1, 8, -30, 12, -16, 12, -4); }
+  else if (st === 'bow') { arm(0, -6, -30, 4, -18, 10, -24); arm(1, 8, -30, 10, -20, 10, -24); }
+  else if (st === 'dive') { arm(0, -8, -30, -16, -40, -14, -52); arm(1, 8, -30, 16, -40, 14, -52); }
+  else if (moving && !pk) { arm(0, -8, -30, -8 + sw * 10, -18, -2 + sw * 14, -14); arm(1, 8, -30, 8 - sw * 10, -18, 14 - sw * 14, -16); }
+  else {
+    const j1 = which === 1 ? pk : 0, j2 = which === 2 ? pk : 0;
+    arm(0, -8, -30, -2 + j2 * 14, -22, 10 + j2 * 34, -28 + j2 * 2);
+    arm(1, 8, -30, 14 + j1 * 12, -22, 20 + j1 * 30, -30 + j1 * 4);
+  }
+  // the head: a smooth dark visor helmet with one slit, a red headband whose tails stream behind
+  g.save(); g.translate(1, -44); g.rotate((c.look || 0) - (st === 'bow' ? 0.3 : 0));
+  g.strokeStyle = INKc; g.lineWidth = 3; g.beginPath(); g.moveTo(-8, 1); g.quadraticCurveTo(-26 - sw * 4, -2 + Math.sin(t * 9) * 3, -34, 6 + Math.sin(t * 7) * 4); g.moveTo(-8, 3); g.quadraticCurveTo(-22, 6 + Math.sin(t * 8) * 3, -30, 14 + Math.sin(t * 6) * 3); g.lineWidth = 5; g.stroke(); g.strokeStyle = '#e8403a'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = plate; g.strokeStyle = INKc; g.lineWidth = 3; g.beginPath(); g.ellipse(0, -2, 13, 14, 0, 0, TAU); g.fill(); g.stroke();
+  g.fillStyle = '#e8403a'; g.fillRect(-13, -9, 26, 5); g.strokeRect(-13, -9, 26, 5);
+  g.fillStyle = INKc; roundRect(g, -2, -1, 15, 5, 2.5); g.fill();
+  g.fillStyle = c.eye || '#ffb03a'; g.beginPath(); g.ellipse(7, 1.5, 3.6, 1.6, 0, 0, TAU); g.fill();
+  if (st !== 'sad') { g.globalAlpha = 0.35; g.beginPath(); g.arc(7, 1.5, 6, 0, TAU); g.fill(); g.globalAlpha = 1; }
+  // a little flame for a topknot
+  g.fillStyle = '#ff8a2e'; g.beginPath(); g.moveTo(-4, -15); g.quadraticCurveTo(-8, -26, -1, -32 - Math.sin(t * 11) * 3); g.quadraticCurveTo(1, -24, 5, -27); g.quadraticCurveTo(6, -19, 3, -15); g.closePath(); g.fill();
+  g.fillStyle = '#ffe27a'; g.beginPath(); g.moveTo(-2, -15); g.quadraticCurveTo(-3, -22, 0, -25 - Math.sin(t * 13) * 2); g.quadraticCurveTo(2, -19, 2, -15); g.closePath(); g.fill();
+  g.restore();
+  // the fists: wrapped knuckles in a ball of fire
+  for (const [fx, fy, side] of fists) {
+    if (fl > 0.02) {
+      const r = (7 + fl * 6) * (1 + 0.12 * Math.sin(t * 17 + side * 2));
+      g.globalAlpha = 0.85 * fl; g.fillStyle = '#ff6a1e'; g.beginPath(); g.moveTo(fx - r * 0.8, fy + 2); g.quadraticCurveTo(fx - r, fy - r * 1.4, fx, fy - r * 1.9 - Math.sin(t * 15 + side) * 3); g.quadraticCurveTo(fx + r, fy - r * 1.3, fx + r * 0.8, fy + 2); g.quadraticCurveTo(fx, fy + r * 0.8, fx - r * 0.8, fy + 2); g.fill();
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(fx, fy - r * 0.3, r * 0.55, 0, TAU); g.fill(); g.globalAlpha = 1;
+    }
+    g.fillStyle = '#e8e0d4'; g.strokeStyle = INKc; g.lineWidth = 2.5; g.beginPath(); g.arc(fx, fy, 5.5, 0, TAU); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(28,18,38,.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(fx - 4, fy - 2); g.lineTo(fx + 4, fy - 2); g.moveTo(fx - 4, fy + 1.5); g.lineTo(fx + 4, fy + 1.5); g.stroke();
+  }
+  g.restore();
+  g.restore();
+}
+
 /* ---------------- scrap troopers: robots your size, dressed for where they work (drawn from the feet up) ---------------- */
 // plating and trim per place, and what they wear on their heads
 const TROOP_DRESS = {

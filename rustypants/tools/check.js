@@ -346,6 +346,25 @@ console.log('physics');
   ok(count(0) === 0 && count(1) > 0, `troopers: none in Green Valley, ${count(1)} in the Scrapyard`);
 }
 
+{ // co-op: Cinder (player two) jumps a second time in mid-air, punches with fire, dive-kicks, and is never hurt
+  const I0 = () => ({ left: false, right: false, up: false, down: false, jump: false, fire: false, aim: 0, tap: {} });
+  const peak = dj => { const s = new Sim(track(b => b.flat(3000)), { coop: true }); let top = 0;
+    for (let i = 0; i < 2 / DT; i++) { const q = I0(); q.jump = true; if (i === 0 || (dj && i === Math.round(0.3 / DT))) q.tap.jump = true; s.step(inp({}), q); top = Math.max(top, s.P2.y0 === undefined ? -s.P2.y : 0); }
+    return top; };
+  const one = peak(false), two = peak(true);
+  ok(two > one + 60, `Cinder: the flame jump takes him higher (${(two - one).toFixed(0)} px more)`);
+  { const s = new Sim(track(b => { b.flat(200); b.beetle(160, 10); b.flat(2000); }), { coop: true }), f = s.foes[0];
+    s.P.x = 0; for (let i = 0; i < 3 / DT && !f.dead; i++) { s.P2.x = f.x - 40; s.P2.face = 1; const q = I0(); q.fire = true; s.step(inp({}), q); }
+    ok(f.dead, 'Cinder: fire fists scrap a beetle'); }
+  { const s = new Sim(track(b => { b.flat(400); b.beetle(0, 10).beetle(60, 10); b.flat(2000); }), { coop: true });
+    const [a1, a2] = s.foes; s.P.x = 0; s.P2.x = (a1.x + a2.x) / 2; s.P2.y = a1.y - 260; s.P2.g = null; s.P2.air = 0.5; let stomp = false;
+    for (let i = 0; i < 1.5 / DT; i++) { const q = I0(); q.down = true; q.fire = true; s.step(inp({}), q); if (s.ev.some(e => e.k === 'flamestomp')) stomp = true; s.ev.length = 0; }
+    ok(stomp && a1.dead && a2.dead, `Cinder: a dive kick blows up both beetles where he lands (${stomp}, ${a1.dead}, ${a2.dead})`); }
+  { const s = new Sim(track(b => { b.flat(200); b.roller(400, 10); b.flat(2000); }), { coop: true }); s.P.x = 100;
+    for (let i = 0; i < 2 / DT; i++) { s.P2.x = s.foes[0].x; s.P2.y = s.foes[0].y; s.step(inp({}), I0()); }
+    ok(s.P2.hp === 9 && s.P.hp === s.P.maxHp, `Cinder: a spiked roller cannot hurt him (Cinder ${s.P2.hp}, Rusty ${s.P.hp}/${s.P.maxHp})`); }
+}
+
 // dying in a boss arena puts you back inside it, against a boss at full health (not outside a locked shutter)
 // the heavy guns: the rifle and minigun shred a beetle, one rocket clears a group of three, and a rocket at your feet
 // throws you high without hurting you

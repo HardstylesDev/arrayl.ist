@@ -775,6 +775,9 @@ function handleEvents(s) {
       case 'alert': SFX.alert && SFX.alert(); break;
       case 'sus': SFX.sus && SFX.sus(); break;
       case 'ropefling': SFX.dash && SFX.dash(); for (let i = 0; i < 10 * e.power; i++) puff(e.x, e.y, { vx: -e.vx * rand(0.05, 0.2) + rand(-40, 40), vy: -e.vy * rand(0.05, 0.2) + rand(-40, 40), life: 0.4, r: 3, grow: 12, col: 'rgba(255,255,255,', k: 'smoke', drag: 3 }); if (e.power > 0.6) shake(3); break;
+      case 'flamejump': SFX.flamejump(); for (let i = 0; i < 10; i++) puff(e.x + rand(-14, 14), e.y, { vx: rand(-90, 90), vy: rand(40, 200), life: 0.4, r: rand(4, 8), grow: -8, col: i % 2 ? '#ffd23f' : '#ff6a1e', drag: 3 }); break;
+      case 'dive': SFX.dive(); break;
+      case 'flamestomp': SFX.flamestomp(); shake(8); sparks(e.x, e.y, 18, -Math.PI / 2, 2.6, 520, '#ff8a2e'); for (let i = 0; i < 16; i++) { const d = i % 2 ? 1 : -1; puff(e.x + d * rand(10, 120), e.y - 6, { vx: d * rand(120, 380), vy: rand(-180, -40), life: 0.5, r: rand(6, 12), grow: -10, col: i % 3 ? '#ff6a1e' : '#ffd23f', drag: 3 }); } break;
       case 'pop2': puff(e.x, e.y, { vx: 0, vy: -40, life: 0.6, r: 18, grow: 30, col: 'rgba(255,255,255,', k: 'smoke', drag: 2 }); break;
       case 'gotgun': SFX.bp(); SAVE.guns[e.w] = true; carry(e.w); saveGame(); G.flash = 0.25; puff(e.x, e.y - 30, { k: 'text', txt: 'PISTOL!', r: 30, col: '#ffd23f', life: 1.6, vy: -40 }); hint(IN.touchMode ? 'You found a pistol! Drag the FIRE stick to aim and shoot.' : 'You found a pistol! Arrow keys aim (8 ways), J shoots. The mouse works too.', 4); syncGunbar(true); break;
       case 'walljump': SFX.walljump(); steam(e.x, e.y, 6, -P.wall.side * 30, 0); sparks(e.x, e.y, 5, Math.atan2(0, P.vx > 0 ? 1 : -1) + Math.PI, 1, 200); break;
@@ -797,6 +800,7 @@ function handleEvents(s) {
       case 'reload': SFX.reload(); break;
       case 'reloaded': SFX.reloaded(); if (e.w === G.sim.P.gun) puff(e.x, e.y - 70, { k: 'text', txt: 'RELOADED', r: 14, col: '#ffd23f', life: 0.7, vy: -50 }); break;
       case 'swing': {
+        if (e.w === 'fists') { SFX.punch(); for (let i = 0; i < 4; i++) puff(e.x + Math.cos(e.a) * e.reach * 0.8, e.y + Math.sin(e.a) * e.reach * 0.8, { vx: Math.cos(e.a) * rand(80, 220) + rand(-40, 40), vy: Math.sin(e.a) * rand(80, 220) - rand(20, 80), life: 0.25, r: rand(4, 7), grow: -10, col: i % 2 ? '#ffd23f' : '#ff6a1e', drag: 4 }); break; }
         SFX.swing(); const dir = Math.cos(e.a) >= 0 ? 1 : -1;
         puff(e.x, e.y, { k: 'slash', a: e.a, r: e.reach, dir, w: e.w, life: e.w === 'knife' ? 0.2 : 0.28 });
         if (e.w === 'sword' && !calm()) for (let i = 0; i < 7; i++) { const a = e.a - dir * 1.6 + dir * 2.7 * Math.random(), v = 200 + Math.random() * 260; puff(e.x + Math.cos(a) * e.reach, e.y + Math.sin(a) * e.reach, { vx: Math.cos(a + dir * Math.PI / 2) * v, vy: Math.sin(a + dir * Math.PI / 2) * v, g: 600, life: 0.3 + Math.random() * 0.2, k: 'spark', col: Math.random() < 0.5 ? '#9ff4ff' : '#ffffff', r: 2 }); }
@@ -1041,7 +1045,7 @@ function render() {
   drawRides(s, t);
   drawPieces(s, t);
   drawPlayer(s, t);
-  if (s.P2) drawNutsy(s, t);
+  if (s.P2) drawCinder(s, t);
   drawWater(s, t, th);
   if (G.keyAim && s.P.gun && G.mode === 'play' && s.state === 'play') drawAimGuide(s.P);
   // shots

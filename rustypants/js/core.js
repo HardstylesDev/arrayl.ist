@@ -83,6 +83,8 @@ const WEAPONS = {
   rpg:     { name: 'Rocket Launcher', key: '-', mag: 3, reload: 2.4, rate: 1.1, speed: 820, dmg: 7, spread: 0, rocket: 140, life: 2.2, cost: 900, recoil: 260,
              tip: 'One rocket, one big bang: everything round where it lands. Aim at your feet for a rocket jump (it will not hurt you).' },
 };
+// Cinder's fire fists (player two in co-op): a quick one-two that never needs a reload. Not in GUNS: nobody sells them.
+WEAPONS.fists = { name: 'Fire Fists', key: null, melee: true, rate: 0.16, reach: 64, arc: 1.8, dmg: 1.2, fire: true };
 const GUNS = ['knife', 'machete', 'sword', 'pistol', 'deagle', 'revolver', 'uzi', 'shotgun', 'laser', 'rifle', 'repeater', 'minigun', 'rpg'];
 const UPGRADES = {
   oil:    { name: 'Oil Injection', max: 3, cost: [120, 260, 450], tip: 'One more hit before you fall apart. 3 hits to start, up to 6.' },
@@ -571,9 +573,10 @@ class Sim {
     this.ropes = (L.ropes || []).map(r => ({ r, a: r.a0, w: 0 })); this.hooks = L.hooks || [];
     this.up = up; this.perk = opts.pants || 'copper'; this.assist = !!opts.assist; this.seen = this.perk === 'camo' ? 0.65 : 1;
     Object.assign(this.P, { rope: null, ropeCD: 0, ledge: null, ledgeCD: 0, mantle: null, dashes: 1, dashT: 0 });
-    // co-op: Nutsy (player two) runs on the same physics. No gun, cannot be hurt (a hit or a fall just pops back next to
-    // Rusty), but glides: hold JUMP while falling.
-    if (opts.coop) this.P2 = Object.assign({}, this.P, { x: this.P.x - 50, wall: { side: 0, t: 0, v: 0 }, gun: null, has: {}, nutsy: true, hp: 9, maxHp: 9, glide: false });
+    // co-op: Cinder (player two) runs on the same physics and cannot be hurt (a hit or a fall just pops him back next to
+    // Rusty). He fights with his fire fists, jumps a second time off a burst of flame, and in the air DOWN + punch is a
+    // diving kick that blows up round where he lands.
+    if (opts.coop) this.P2 = Object.assign({}, this.P, { x: this.P.x - 50, wall: { side: 0, t: 0, v: 0 }, gun: 'fists', has: { fists: true }, mag: {}, reloadT: {}, ally: true, cinder: true, dj: 1, dive: false, hp: 9, maxHp: 9, glide: false });
     this.inp2 = { left: false, right: false, up: false, down: false, jump: false, fire: false, aim: 0, tap: {} };
   }
   // run some code with Nutsy as "the player" (events it emits are marked p2)
@@ -693,6 +696,8 @@ class Sim {
     this.makeNoise(ev0);
     if (this.P2 && this.state === 'play') {
       if (inp2) this.inp2 = inp2;
+      // Cinder punches the way he faces (up, if he is holding up)
+      this.inp2.aim = this.inp2.up ? -Math.PI / 2 : (this.P2.face || 1) > 0 ? 0 : Math.PI;
       this.asP2(() => this.player());
       this.inp2.tap = {};
       const P2 = this.P2; if (Math.abs(P2.x - this.P.x) > 1400 || Math.abs(P2.y - this.P.y) > 900) this.popP2();
@@ -731,7 +736,8 @@ class Sim {
     const gw = WEAPONS[P.gun];
     if (gw && gw.spin) { P.spin = inp.fire ? Math.min(1, (P.spin || 0) + DT / gw.spin) : Math.max(0, (P.spin || 0) - DT * 1.5); if (inp.fire && P.g && Math.abs(P.gs) > 420) P.gs -= sgn(P.gs) * 900 * DT; } else P.spin = 0;
     this.reload(inp.fire);
-    if (inp.fire && P.cool <= 0 && P.gun && !(P.reloadT[P.gun] > 0 && !(P.mag[P.gun] > 0))) this.fire(inp.aim);
+    if (P.cinder) this.cinderMoves(inp);
+    if (inp.fire && P.cool <= 0 && P.gun && !P.dive && !(P.reloadT[P.gun] > 0 && !(P.mag[P.gun] > 0))) this.fire(inp.aim);
     P.ropeCD -= DT; P.ledgeCD -= DT;
     if (tap.grapple && this.up.grapple && !P.rope && !P.mantle) this.fireGrapple(inp.aim);
     if (tap.dash && this.up.dash && P.dashes > 0 && !P.rope && !P.ledge && !P.mantle) this.dash(ix, inp);
@@ -1046,6 +1052,11 @@ class Sim {
       P.vx = P.wall.side * Math.max(PH.WJX, P.wall.v * 0.85); P.vy = fresh ? -this.wjy : -Math.min(this.wjy, Math.sqrt(2 * PH.G * room)); P.jbuf = 0; P.wall.t = 0; P.jumping = true; P.face = P.wall.side; P.lastJumpT = 0; P.chain = 0;
       this.emit('walljump', { x: P.x - P.wall.side * PH.R, y: P.y, face: P.wall.side, vy: P.vy });
     }
+    // Cinder: a second jump, off a burst of flame
+    else if (P.jbuf > 0 && P.cinder && P.dj > 0 && P.air > 0.06 && !P.dive) {
+      P.dj = 0; P.vy = -this.jumpV * 0.9; P.jumping = true; P.jbuf = 0; P.lastJumpT = 0;
+      this.emit('flamejump', { x: P.x, y: P.y + PH.R });
+    }
     if (P.jumping && !inp.jump && P.vy < -PH.JCUT) P.vy = -PH.JCUT;
     if (P.vy >= 0) P.jumping = false;
     // air control: turning around bites harder than speeding up; let go and you drift to a stop (but launches keep their speed)
@@ -1062,7 +1073,7 @@ class Sim {
       return;
     }
     const lift = this.inLift();
-    P.glide = !!((P.nutsy || P.umbrella) && this.inp.jump && P.vy > 0 && !sub && !lift);
+    P.glide = !!(P.umbrella && this.inp.jump && P.vy > 0 && !sub && !lift);
     if (P.glide) { P.vy = Math.min(P.vy, 150); P.vx += ix * 600 * DT; P.vx = clamp(P.vx, -560, 560); }
     P.vy += (PH.G * (P.vy > 0 && !lift && !sub ? PH.FALLG : 1) * (this.cheats.moon ? 0.45 : 1) - (lift ? PH.LIFT : 0) - PH.G * 1.35 * sub) * DT;
     // water: it holds you up (you float at the surface), and drags at you
@@ -1124,7 +1135,7 @@ class Sim {
   }
   hurt(dmg, fromX, why) {
     const P = this.P; if (P.inv > 0 || this.state !== 'play' || this.cheats.god) return false;
-    if (P.nutsy) { this.emit('hurt2', { x: P.x, y: P.y }); this.who = 0; this.popP2(); this.who = 2; return true; }
+    if (P.ally) { this.emit('hurt2', { x: P.x, y: P.y }); this.who = 0; this.popP2(); this.who = 2; return true; }
     P.hp -= dmg; this.stats.hits++; P.inv = 1.3; P.rope = null; P.ledge = null; P.mantle = null; P.dashT = 0; P.ropeCD = 0.4;
     const side = sgn(P.x - fromX) || -P.face;
     if (P.g) { P.mode = 'run'; this.leave(side * 340, -520); } else { P.vx = side * 340; P.vy = Math.min(P.vy, -420); }
@@ -1140,7 +1151,7 @@ class Sim {
     this.bolts.length = 0; this.state = 'play';
     this.resetPieces();
     if (this.bossReset) this.bossReset();
-    if (this.P2 && !P.nutsy) this.popP2();
+    if (this.P2 && !P.ally) this.popP2();
     this.emit('respawn');
   }
   // stop dead (walking into a door)
@@ -1184,6 +1195,23 @@ class Sim {
     if (w && w.mag && !firing && P.lastShot > 0.8 && (P.mag[P.gun] ?? w.mag) < w.mag && !(P.reloadT[P.gun] > 0)) this.startReload(P.gun);
   }
   startReload(k) { const P = this.P; P.reloadT[k] = this.gunStat(k).reload; this.emit('reload', { w: k, x: P.x, y: P.y }); }
+  // Cinder's moves: the double jump comes back on landing; in the air, DOWN + punch dives, and landing from a dive
+  // sends a ring of fire out along the ground (blasts go round shields)
+  cinderMoves(inp) {
+    const P = this.P;
+    if (P.g || P.rope || P.ledge) P.dj = 1;
+    if (!P.g && !P.dive && inp.down && inp.fire && P.air > 0.12 && !P.rope && !P.ledge && !P.mantle) { P.dive = true; P.vx *= 0.4; this.emit('dive', { x: P.x, y: P.y }); }
+    if (P.dive) {
+      if (P.g || P.rope || P.ledge) {
+        P.dive = false; P.cool = 0.3;
+        for (const f of this.foes) {
+          if (f.dead || f.boss) continue; const hc = this.hitC(f), d = Math.hypot(hc.x - P.x, hc.y - P.y);
+          if (d < 120 + hc.r) this.shoot(f, { dmg: 3, vx: hc.x - P.x, vy: -1, blast: true }, hc.x, hc.y);
+        }
+        this.emit('flamestomp', { x: P.x, y: P.y + PH.R });
+      } else { P.vy = Math.max(P.vy, 1350); P.vx *= Math.pow(0.05, DT); P.jumping = false; }
+    }
+  }
   // a melee swing: everything within reach and inside the arc in front of you gets hit (the sword also bats away laser bolts)
   swing(w, aim, sx, sy) {
     const P = this.P; P.swingT = Math.min(0.2, w.rate * 0.8);
@@ -1764,7 +1792,7 @@ class Sim {
         if (laserOn(h, this.t) > 0 && Math.abs(hb.x - h.x) < hb.r + 4 && hb.y + hb.r > h.y0 && hb.y - hb.r < h.y1) this.hurt(1, h.x, 'laser');
       }
     }
-    if (P.y > this.L.bottom + 60 && P.nutsy) { this.who = 0; this.popP2(); this.who = 2; }
+    if (P.y > this.L.bottom + 60 && P.ally) { this.who = 0; this.popP2(); this.who = 2; }
     else if (P.y > this.L.bottom + 60) {
       this.emit('fall', { x: P.x });
       P.inv = 0; if (!this.cheats.god) { P.hp -= 1; this.stats.hits++; }

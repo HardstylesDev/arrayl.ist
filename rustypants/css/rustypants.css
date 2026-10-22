@@ -444,3 +444,17 @@ body.tdrag #tedit .tebar{opacity:.2;pointer-events:none;transition:opacity .15s}
 .jkchip{font:700 13px 'Fredoka';padding:4px 10px;border:3px solid var(--ink);border-radius:20px;background:#fffaf2;box-shadow:0 3px 0 var(--ink);cursor:pointer}
 .jkchip.sel{background:#d6fbe9}.jkchip.on{background:var(--yellow)}
 .jkhint{flex-basis:100%;font-size:13px;font-weight:600;color:var(--plum)}
+/* ---------- the intercom: Rusty's face on the left, the caller's on the right, the words in between ---------- */
+#comm{position:fixed;left:50%;top:72px;transform:translate(-50%,-14px);z-index:13;display:flex;align-items:center;gap:12px;width:min(94vw,780px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#comm.on{opacity:1;transform:translate(-50%,0)}
+#comm .cface{width:78px;height:78px;flex:none;border:4px solid var(--ink);border-radius:50%;background:#e8f6ff;box-shadow:0 0 0 4px #4a4458,0 0 0 7px var(--ink),0 5px 0 4px var(--ink);filter:grayscale(.75) brightness(.7);transition:filter .15s,transform .15s}
+#comm.rtalk .cface.l,#comm.otalk .cface.r{filter:none;transform:scale(1.1) rotate(-3deg);animation:commbob .32s ease-in-out infinite alternate}
+@keyframes commbob{to{transform:scale(1.1) rotate(3deg) translateY(-2px)}}
+#comm .ctxt{flex:1;min-width:0;position:relative;padding:12px 18px 10px;background:var(--rv) left 4px top 4px/10px 10px no-repeat,var(--rv) right 4px top 4px/10px 10px no-repeat,var(--brushed),linear-gradient(180deg,#fffaf2,#f6e4c8);border:4px solid var(--ink);border-radius:14px;box-shadow:0 5px 0 var(--ink)}
+#comm .ctxt b{display:block;font:400 16px/1 'Lilita One';color:#7a4a9e;margin-bottom:3px}
+#comm.otalk .ctxt b{text-align:right;color:#c8302a}
+#comm .ctxt p{margin:0;font:600 15px/1.3 Fredoka,sans-serif;min-height:2.6em;color:var(--ink)}
+body.comm #hint{top:184px}
+body.touch #comm{top:56px;transform:translate(-50%,0) scale(.82);transform-origin:top center}
+body.touch #comm:not(.on){transform:translate(-50%,-14px) scale(.82)}
+body.photo #comm{display:none!important}
