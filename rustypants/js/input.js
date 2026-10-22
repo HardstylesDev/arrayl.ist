@@ -36,6 +36,8 @@ function syncTouch() {
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (REMAP.act && !REMAP.pad) { e.preventDefault(); if (k !== 'escape') { PR().keys = Object.assign({}, PR().keys, { [REMAP.act]: k }); applyControls(); saveGame(); } REMAP.act = null; syncControls(); return; }
+  // F: fullscreen, anywhere (unless you have put an action on F, or you are typing)
+  if (k === 'f' && !e.repeat && !Object.values(K).some(a => a.includes('f')) && !(e.target && e.target.matches && e.target.matches('input, textarea'))) { e.preventDefault(); toggleFullscreen(); return; }
   if (G.photo) { photoKey(e, k, true); return; }
   if (G.mode === 'story') return;                      // js/story.js handles its own keys
   if ($('#settings').classList.contains('on')) { if (k === 'escape') { e.preventDefault(); closeSettings(); } else menuNav(e, k); return; }
@@ -55,12 +57,12 @@ addEventListener('keydown', e => {
   if (K.grapple.includes(k)) IN.tap.grapple = true;
   { const gk = GUNS.find(w => String(WEAPONS[w].key) === k); if (gk) IN.tap.gun = gk; }   // each weapon's own key (1-9, 0, -)
   if (k === 'q' || k === 'e' || k === 'tab') { e.preventDefault(); IN.tap.swap = k === 'q' ? -1 : 1; }
-  if (k === 'r') { const hp = G.sim.P.hp; G.sim.respawn(); G.sim.P.hp = hp; syncHud(true); camUpdate(0, true); }
+  if (k === 'r') toCheckpoint();
 });
 
 /* ---------------- menus with the keyboard ----------------
    WASD or the arrows move to the nearest button in that direction, Enter or Space presses it, Esc goes back. */
-const BACK = { map: '#btnMapBack', chapter: '#btnChBack', shop: '#btnShopBack', theater: '#btnTheaterBack', end: '#btnEndMap', pause: '#btnResume', museum: '#btnMuseumBack', editor: '#btnEdBack' };
+const BACK = { map: '#btnMapBack', chapter: '#btnChBack', shop: '#btnShopBack', theater: '#btnTheaterBack', end: '#btnEndMap', pause: '#btnResume', museum: '#btnMuseumBack', editor: '#btnEdBack', tedit: '#teDone', juke: '#btnJukeBack' };
 const NAV = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] };
 function focusables(scr) { return $$('button, a[href], input', scr).filter(el => !el.disabled && el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden'); }
 function menuNav(e, k) {
@@ -137,6 +139,65 @@ for (const [id, down, up] of [['tJump', () => { IN.jumpHeld = true; IN.tap.jump 
   const end = () => { el.classList.remove('on'); up(); };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('pointerleave', end);
 }
+
+/* ---------------- touch layout ----------------
+   Where each touch control sits and how big it is, set by dragging them about (Settings, Edit layout). Saved in
+   PR().tlayout as { id: [x, y, size] }: x and y are the control's centre as a fraction of the screen, so a layout carries
+   over to other screen sizes and to the phone turned round. A control not in it keeps its place from the CSS.
+   PR().topacity: how solid they all are. The size is CSS scale, so the sticks (which measure themselves) still work. */
+const TCTL = ['tMove', 'tJump', 'tFire', 'tSwap', 'tDash', 'tHook'];
+const TNAME = { tMove: 'Move stick', tJump: 'Jump', tFire: 'Fire stick', tSwap: 'Swap gun', tDash: 'Dash', tHook: 'Hook' };
+const tlayout = () => { const L = PR().tlayout; return L && typeof L === 'object' ? L : {}; };
+function applyTouchLayout() {
+  const L = tlayout(), vw = innerWidth, vh = innerHeight;
+  for (const id of TCTL) {
+    const el = $('#' + id), v = L[id], st = el.style;
+    if (!Array.isArray(v) || v.length < 3) { st.left = st.top = st.right = st.bottom = st.scale = ''; continue; }
+    const s = clamp(+v[2] || 1, 0.6, 1.6), cs = getComputedStyle(el), w = parseFloat(cs.width) || 100, h = parseFloat(cs.height) || 100;
+    const cx = clamp((+v[0] || 0) * vw, w * s / 2, vw - w * s / 2), cy = clamp((+v[1] || 0) * vh, h * s / 2, vh - h * s / 2);   // (always all on screen)
+    st.left = `${cx - w / 2}px`; st.top = `${cy - h / 2}px`; st.right = st.bottom = 'auto'; st.scale = s;
+  }
+  $('#touch').style.opacity = clamp(+PR().topacity || 1, 0.3, 1);
+}
+addEventListener('resize', applyTouchLayout);
+// the editor: the real controls, shown on top of a little panel; while it is open they are dragged, not pressed
+const TED = { on: false, sel: 'tJump', drag: null, from: null };
+function tEntry(id) {   // this control's [x, y, size] now, from the layout or from where the CSS has it
+  const v = tlayout()[id]; if (Array.isArray(v)) return v.slice();
+  const r = $('#' + id).getBoundingClientRect(); return [(r.left + r.width / 2) / innerWidth, (r.top + r.height / 2) / innerHeight, 1];
+}
+function tSet(id, v) { PR().tlayout = Object.assign({}, tlayout(), { [id]: v }); applyTouchLayout(); }
+function teSelect(id) {
+  TED.sel = id; for (const c of TCTL) $('#' + c).classList.toggle('tsel', c === id);
+  const s = Math.round(tEntry(id)[2] * 100); $('#teWhich').textContent = `${TNAME[id]} size`; $('#teSize').value = s; $('#teSizeOut').textContent = s + '%';
+  const a = Math.round(clamp(+PR().topacity || 1, 0.3, 1) * 100); $('#teAlpha').value = a; $('#teAlphaOut').textContent = a + '%';
+}
+function openTouchEdit() { TED.from = settingsFrom; TED.on = true; document.body.classList.add('tedit'); show('tedit'); applyTouchLayout(); teSelect(TED.sel); }
+function closeTouchEdit() {
+  TED.on = false; TED.drag = null; document.body.classList.remove('tedit', 'tdrag'); for (const c of TCTL) $('#' + c).classList.remove('tsel');
+  saveGame(); show('settings'); settingsFrom = TED.from; syncSettings(); $('#btnTouchEdit').focus();
+}
+$('#btnTouchEdit').onclick = () => { SFX.click(); openTouchEdit(); };
+$('#teDone').onclick = () => { SFX.click(); closeTouchEdit(); };
+$('#tePanel').onclick = () => { SFX.click(); $('#tedit').classList.toggle('low'); };   // (out of the way of the controls you are placing)
+$('#teReset').onclick = () => { SFX.click(); PR().tlayout = null; PR().topacity = 1; applyTouchLayout(); teSelect(TED.sel); saveGame(); };
+$('#teSize').oninput = e => { const v = tEntry(TED.sel); v[2] = e.target.value / 100; tSet(TED.sel, v); $('#teSizeOut').textContent = e.target.value + '%'; };
+$('#teAlpha').oninput = e => { PR().topacity = e.target.value / 100; applyTouchLayout(); $('#teAlphaOut').textContent = e.target.value + '%'; };
+// (capture phase on the box: the controls' own handlers never hear a thing while editing)
+const tbox = $('#touch');
+tbox.addEventListener('pointerdown', e => {
+  if (!TED.on) return; e.stopPropagation(); e.preventDefault();
+  const el = e.target.closest('.tstick, .tbtn'); if (!el) return;
+  teSelect(el.id); const r = el.getBoundingClientRect();
+  TED.drag = { id: el.id, pid: e.pointerId, dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - (r.top + r.height / 2) };
+  try { el.setPointerCapture(e.pointerId); } catch (er) { /* ok */ }
+  document.body.classList.add('tdrag');
+}, true);
+tbox.addEventListener('pointermove', e => {
+  if (!TED.on) return; e.stopPropagation(); const d = TED.drag; if (!d || e.pointerId !== d.pid) return;
+  const v = tEntry(d.id); v[0] = (e.clientX - d.dx) / innerWidth; v[1] = (e.clientY - d.dy) / innerHeight; tSet(d.id, v);
+}, true);
+for (const t of ['pointerup', 'pointercancel', 'pointerleave']) tbox.addEventListener(t, e => { if (!TED.on) return; e.stopPropagation(); if (TED.drag && e.pointerId === TED.drag.pid && t !== 'pointerleave') { TED.drag = null; document.body.classList.remove('tdrag'); saveGame(); } }, true);
 
 /* ---------------- gamepads ---------------- */
 function pollPad() {

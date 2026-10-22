@@ -2,7 +2,10 @@
    Every js/ file is a plain script sharing one top-level scope; index.html loads them in order. */
 "use strict";
 let acc = 0, lastT = 0;
-const FPS = { n: 0, t0: 0 };
+// the fps readout: frames shown, the slowest frame, and how long our own code took per frame (update + draw). The browser
+// never shows more frames than the screen refreshes, so "js" is the headroom: 1000 / js is what the CPU side could do.
+// The GPU's share can't be seen from a page; tools/bench.mjs measures it.
+const FPS = { n: 0, t0: 0, worst: 0, js: 0 };
 const DUST = { nightdesert: '150,150,190', manor: '160,140,170', carnival: '220,190,150', blossom: '230,200,190', abyss: '120,160,200', magma: '130,70,50', temple: '150,200,180', mine: '140,110,80', forest: '90,120,100', castle: '150,140,160', harbor: '170,190,210', sky: '255,240,255', meadow: '200,180,140', autumn: '210,140,80', winter: '255,255,255', desert: '240,210,150', cave: '170,150,220', city: '150,140,170', yard: '170,120,90', factory: '130,110,110', lab: '220,240,250' };
 function simOpts() { return { up: SAVE.up, guns: carriedGuns(), loadout: true, gunLv: SAVE.gunLv, seed: (Math.random() * 1e9) | 0, cheats: Object.assign({}, SAVE.cheats.on), pants: SAVE.wear, hard: !!PR().hard && !!SAVE.done.cgb, assist: !!PR().assistMode, coop: coopOn() }; }
 // a run with a gameplay cheat on keeps no best time
@@ -12,6 +15,7 @@ function startLevel(which, keep) {
   auInit();
   const lv = typeof which === 'number' ? LEVELS[which] : which;
   if (!keep) { G.rush = null; G.parent = null; G.challenge = null; }
+  styleReset();
   G.level = lv; G.idx = lv.i; G.hub = false; G.sim = new Sim(lv, simOpts()); ghostStart(lv);
   beginPlay();
   $('#hudLevel').textContent = lv.boss ? `BOSS · ${lv.name}` : lv.secretOf ? `${lv.zone + 1}-${lv.n} · Secret room` : `${lv.zone + 1}-${lv.n} ${lv.name}`;
@@ -58,6 +62,7 @@ function hubDoors(sim) {
     if (z) {
       it.locked = !chapterOpen(z);
       const done = z.levels.filter(lvDone).length;
+      it.pips = z.levels.map(l => (l.boss ? 'b' : 'l') + (lvDone(l) ? 1 : 0));
       it.sub = it.locked ? `beat ${ZONES[z.i - 1].levels[ZONES[z.i - 1].levels.length - 1].name} to open` : done === z.levels.length ? '★ all clear' : `${done} / ${z.levels.length}`;
     } else if (it.id === 'shop') it.sub = `⚙ ${SAVE.gears}`;
     else if (it.id === 'theater') { it.locked = !Object.keys(SAVE.seen).length; it.sub = ''; }
@@ -71,9 +76,36 @@ function hubDoors(sim) {
     else if (it.id === 'editor') it.sub = SAVE.made.length ? `${SAVE.made.length} made` : 'make a level';
   }
 }
+const HUB_AS = {}, hubAs = th => th === HUB.theme ? HUB : HUB_AS[th] || (HUB_AS[th] = Object.assign({}, HUB, { theme: th, geo: null }));
+/* 'Follows the doors' (the jukebox's town look): run or walk past a chapter's door, on the ground, and the town becomes
+   that place, fading over from the last one (G.hubX, js/render.js). Jump over a door and nothing changes. Locked
+   chapters do not count. The town stays as you left it next time (SAVE.juke.doorTheme). */
+const HW = { x: null }, HUB_FADE = 1.5;
+function hubWalk(s) {
+  if (!G.hub || SAVE.juke.look !== 'doors' || s.state !== 'play') { HW.x = null; return; }
+  const P = s.P, x0 = HW.x; HW.x = P.x;
+  if (x0 === null || x0 === P.x || !P.g) return;
+  for (const it of s.items) {
+    if (it.k !== 'door' || !it.id || it.locked || (x0 - it.x) * (P.x - it.x) > 0 || Math.abs(P.y - it.y) > 140) continue;
+    const z = ZONES.find(q => q.door === it.id); if (z && z.theme !== G.level.theme && THEMES[z.theme]) hubRetheme(z.theme, it.x);
+  }
+  // coming up on a door: get that place ready ahead of time (its ground while the browser has a moment, its backdrop a
+  // picture at a time), so the change starts smoothly instead of making it all in one frame
+  for (const it of s.items) if (it.k === 'door' && it.id && !it.locked && Math.abs(it.x - P.x) < 900 && Math.abs(it.y - P.y) < 400) {
+    const z = ZONES.find(q => q.door === it.id), lvl = z && hubAs(z.theme), rds = s.L.rds || {};
+    if (lvl && z.theme !== G.level.theme && (HW.n = (HW.n || 0) + 1) % 3 === 0) warmBackdrop(z.theme);   // (its backdrop, a picture every few frames)
+    if (lvl && !rds[z.theme] && !HW.warming) { HW.warming = true; (window.requestIdleCallback || setTimeout)(() => { HW.warming = false; if (G.sim !== s) return; const was = s.level; s.level = lvl; try { prepLevel(s); } finally { s.level = was; } }); }
+  }
+}
+function hubRetheme(th, x) {
+  G.hubX = { lvl: G.level, t0: G.t, dur: HUB_FADE, x };   // (x: the door, where the spread opens from)
+  G.level = G.sim.level = hubAs(th); SAVE.juke.doorTheme = th; saveGame();
+}
 function startHub(at) {
   auInit();
-  G.level = HUB; G.hub = true; G.sim = new Sim(HUB, simOpts());
+  // the town dresses up as the jukebox song's place, if you asked it to (its palette, its sky, its lights and props)
+  // (one copy of the town per place: the built geometry is cached on the level, and the ground is drawn for its place)
+  const th = hubTheme(); G.level = hubAs(th); G.hub = true; G.hubX = null; G.sim = new Sim(G.level, simOpts());
   hubDoors(G.sim);
   const d = at && G.sim.items.find(i => i.k === 'door' && i.id === at);
   if (d) { G.sim.P.x = d.x + 70; G.sim.P.y = d.y - 40; G.sim.P.face = -1; }
@@ -93,6 +125,7 @@ function hubDoor(id) {
   if (id === 'down') return startHub(null);
   if (id === 'race') return startRace();   // the express lift: back to the street
   if (id === 'theater') return openTheater('hub');
+  if (id === 'jukebox') return openJukebox();
   if (id === 'museum') return openMuseum('hub');
   if (id === 'rush') return startRush();
   if (id === 'daily') return startDaily();
@@ -156,6 +189,7 @@ function update(dt) {
     while (acc >= DT) { acc -= DT; keepPrev(s); s.step(inp, inp2); ghostTick(s); if (!steps++) { inp.tap = {}; if (inp2) inp2.tap = {}; } if (s.state !== 'play') break; }
     if (steps) { IN.tap = {}; IN2.tap = {}; }
     for (const e of s.ev) if (e.k === 'hurt' || e.k === 'fall') G.why = e.why || 'fall';
+    styleTick(s, dt * rate); hubWalk(s);
     handleEvents(s);
     // a timed lever ticks while it runs down, faster at the end
     const tk = {};
@@ -230,11 +264,15 @@ function frame(now) {
   const dt = (now - lastT) / 1000; lastT = now;
   if (G.gallery) { G.t += 1 / 60; drawGallery(); return; }
   const dtc = dt > 0 && dt < 0.25 ? dt : 0.016; G.frameDt = dtc;
+  const w0 = performance.now();
   if (!(G.mode === 'play' && !G.paused)) padMenu(dtc);
   update(dtc);
   if (G.mode === 'story') storyRender();
   else { const back = lerpIn(G.sim); try { if (G.photo) photoCam(dtc); else if (G.sim) camUpdate(dtc, false); render(); } finally { lerpOut(back); } }   // always put the real positions back, even if drawing throws
-  if (PR().fps) { FPS.n++; if (now - FPS.t0 > 1000) { $('#fps').textContent = Math.round(FPS.n * 1000 / (now - FPS.t0)) + ' fps'; FPS.n = 0; FPS.t0 = now; } }
+  if (PR().fps) {
+    FPS.n++; FPS.js += performance.now() - w0; FPS.worst = Math.max(FPS.worst, dt * 1000);
+    if (now - FPS.t0 > 1000) { const js = FPS.js / FPS.n; $('#fps').textContent = `${Math.round(FPS.n * 1000 / (now - FPS.t0))} fps · low ${Math.round(1000 / Math.max(FPS.worst, 1))} · js ${js.toFixed(1)}ms (${Math.round(1000 / Math.max(js, 0.1))})`; FPS.n = 0; FPS.js = 0; FPS.worst = 0; FPS.t0 = now; }
+  }
 }
 
 /* ---------------- title + boot ---------------- */

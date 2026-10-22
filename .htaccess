@@ -1,0 +1,17 @@
+# arrayl.ist caching (Apache 2.4, needs mod_headers; AllowOverride must allow FileInfo for this file to be read)
+# deploy.sh stamps every script and stylesheet link with ?v=<deploy time>, so a file asked for with ?v= can be kept
+# for a year: the next deploy changes the link. Everything else (pages, service workers, unversioned files) is
+# checked with the server on each visit, so an update shows up straight away.
+<IfModule mod_headers.c>
+  <If "%{QUERY_STRING} =~ /(^|&)v=/">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  <Else>
+    Header set Cache-Control "no-cache"
+  </Else>
+</IfModule>
+
+# compress text (the server already gzips scripts; this makes sure pages, styles, json and svg are too)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript text/javascript application/json application/manifest+json image/svg+xml
+</IfModule>

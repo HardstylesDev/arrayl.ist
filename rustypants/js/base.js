@@ -12,14 +12,14 @@ const pick = a => a[(Math.random() * a.length) | 0];
    SAVE: every game on arrayl.ist shares the domain's storage, so this one owns ONE key
    ===================================================================== */
 const SAVE_KEY = 'arrayl.ist:rustypants:save:v1';
-const PREF0 = { vol: 0.8, music: true, shake: true, motion: 'full', quality: COARSE ? 'medium' : 'high', touch: 'auto', assist: true, speedo: true, fps: false, speed: '1', assistMode: false, hard: false, cb: false, keys: null, pad: null, coop: false, ghost: true, mvol: 0.7 };
+const PREF0 = { vol: 0.8, music: true, shake: true, motion: 'full', quality: COARSE ? 'medium' : 'high', touch: 'auto', assist: true, speedo: true, fps: false, speed: '1', assistMode: false, hard: false, cb: false, keys: null, pad: null, coop: false, ghost: true, mvol: 0.7, tlayout: null, topacity: 1 };
 // gears: the wallet. up: upgrade levels. guns: bought. pants: unlocked (copper always). wear: the pants you have on.
 // bp: blueprints found, done: levels finished, best: { time, gears } - all keyed by level id (gv1, sy2, ...).
 // seen: cutscenes watched. v3 since progress is keyed by id.
 // look: the hair, hat and colours you have on; owned: the hair styles and hats bought (the free ones are always yours).
 const fresh = () => ({ v: 3, seen: {}, gears: 0, up: { oil: 0, spring: 0, wd40: 0, dash: 0, grapple: 0 }, guns: { knife: true }, pants: { copper: true }, wear: 'copper',
-  look: { hair: 'flame', hat: 'none', cape: 'none', face: 'twin', trail: 'none', hairCol: 'white', eyes: 'cyan' }, owned: { hair: {}, hat: {}, cape: {}, face: {}, trail: {} }, gunLv: {}, cheats: { known: {}, on: {} },
-  bp: {}, done: {}, best: {}, tips: {}, relics: {}, medals: {}, nohit: {}, chal: {}, cogs: {}, rush: null, daily: {}, made: [], sound: true, prefs: {}, stats: { gears: 0, kills: 0, deaths: 0, runs: 0 } });
+  look: { hair: 'flame', hat: 'none', cape: 'none', face: 'twin', trail: 'none', hairCol: 'white', eyes: 'cyan', tints: {} }, owned: { hair: {}, hat: {}, cape: {}, face: {}, trail: {} }, gunLv: {}, cheats: { known: {}, on: {} },
+  bp: {}, done: {}, best: {}, tips: {}, relics: {}, medals: {}, nohit: {}, chal: {}, cogs: {}, rush: null, daily: {}, made: [], juke: { mode: 'town', song: 'town', list: [], look: 'song', doorTheme: 'meadow' }, sound: true, prefs: {}, stats: { gears: 0, kills: 0, deaths: 0, runs: 0 } });
 let SAVE = fresh();
 function loadGame() {
   try {
@@ -34,7 +34,8 @@ function loadGame() {
       if (Array.isArray(o.loadout)) SAVE.loadout = o.loadout.filter(w => SAVE.guns[w]).slice(0, LOAD_MAX);
       for (const k of LOOK_KINDS) for (const id in LOOKS[k]) if (o.owned && o.owned[k] && o.owned[k][id]) SAVE.owned[k][id] = true;
       for (const k of ['bp', 'done', 'best', 'tips', 'stats', 'seen', 'relics', 'medals', 'daily', 'cogs', 'nohit', 'chal']) if (o[k] && typeof o[k] === 'object') SAVE[k] = Object.assign(SAVE[k], o[k]);
-      if (o.look) for (const k in SAVE.look) if (LOOKS[k][o.look[k]] && (!SAVE.owned[k] || lookOwned(k, o.look[k]))) SAVE.look[k] = o.look[k];
+      if (o.look) for (const k in SAVE.look) if (LOOKS[k] && LOOKS[k][o.look[k]] && (!SAVE.owned[k] || lookOwned(k, o.look[k]))) SAVE.look[k] = o.look[k];
+      if (o.look && o.look.tints && typeof o.look.tints === 'object') for (const key in o.look.tints) { const [k, id] = key.split(':'), c = o.look.tints[key]; if (TINTABLE[k] && TINTABLE[k][id] && /^#[0-9a-f]{6}$/i.test(c)) SAVE.look.tints[key] = c.toLowerCase(); }
       // older saves counted levels by number (v1: 9 levels, v2: 12); move them over to ids
       if (o.v !== 3) {
         const V2 = ['gv1', 'gv2', 'gv3', 'sy1', 'sy2', 'sy3', 'al1', 'al2', 'al3', 'ml1', 'ml2', 'ml3'];
@@ -45,6 +46,8 @@ function loadGame() {
       for (const k in CHEATS) { if (o.cheats && o.cheats.known && o.cheats.known[k]) SAVE.cheats.known[k] = 1; if (o.cheats && o.cheats.on && o.cheats.on[k] && SAVE.cheats.known[k]) SAVE.cheats.on[k] = 1; }
       SAVE.sound = o.sound !== false;
       if (o.rush && Number.isFinite(o.rush.time)) SAVE.rush = o.rush;
+      if (o.juke && typeof o.juke === 'object') { const J = o.juke; SAVE.juke = { mode: ['town', 'one', 'list'].includes(J.mode) ? J.mode : 'town', song: SONGS[J.song] ? J.song : 'town', list: Array.isArray(J.list) ? [...new Set(J.list.filter(k => SONGS[k]))] : [],
+        look: ['town', 'song', 'doors'].includes(J.look) ? J.look : J.theme === false ? 'town' : 'song', doorTheme: THEMES[J.doorTheme] ? J.doorTheme : 'meadow' }; }
       if (Array.isArray(o.made)) SAVE.made = o.made.filter(m => m && typeof m.code === 'string').slice(0, 30);
       if (o.prefs && typeof o.prefs === 'object') SAVE.prefs = o.prefs;
     }

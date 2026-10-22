@@ -1,7 +1,7 @@
 /* rusty.pants: the screens: title, chapter panels, level list, Scrapyard Shop, pause, scrapped, level clear, settings, and the HUD.
    Every js/ file is a plain script sharing one top-level scope; index.html loads them in order. */
 "use strict";
-const SCREENS = ['title', 'map', 'chapter', 'shop', 'pause', 'dead', 'end', 'settings', 'story', 'theater', 'museum', 'editor'];
+const SCREENS = ['title', 'map', 'chapter', 'shop', 'pause', 'dead', 'end', 'settings', 'story', 'theater', 'museum', 'editor', 'tedit', 'juke'];
 function show(id) {
   for (const s of SCREENS) $('#' + s).classList.toggle('on', s === id); document.body.classList.toggle('play', !id && G.mode === 'play'); syncTouch();
   if (id && id !== 'story') setTimeout(() => { const scr = $('#' + id); if (scr.classList.contains('on') && !scr.contains(document.activeElement)) { const all = focusables(scr), f = all.find(el => el.matches('.btn.mint, .btn.big, .lcard.next')) || all.find(el => !el.matches('.homechip')) || all[0]; if (f) f.focus({ preventScroll: true }); } }, 40);
@@ -10,6 +10,63 @@ function show(id) {
 function hideAll() { show(null); }
 function syncWallet() { for (const e of $$('.wallet')) e.textContent = SAVE.gears.toLocaleString('en-US'); for (const e of $$('.wallet-n')) e.textContent = SAVE.gears.toLocaleString('en-US'); }
 function hint(text, secs) { const h = $('#hint'); if (!text) { h.classList.remove('on'); return; } h.textContent = text; h.classList.add('on'); G.hintT = secs || 3; say(text); }
+
+/* ---------------- style combos ----------------
+   Tricks strung together without settling on the ground build a combo: flips, wall jumps, stomps, springs, rope flings,
+   grapples, ziplines, mantles, and scrapping foes. Landing gives you STYLE_GRACE seconds to start the next one (a quick
+   hop off the landing is a flip anyway); stay on the ground longer and the combo is banked for bonus gears, more for a
+   long one and more again for a varied one. Getting hurt loses it. Only you count (not Nutsy), and not in the hub.
+   The bonus is paid at the end of the level (st.style), on top of the gears you picked up. */
+const STYLE_GRACE = 0.9, STYLE = { n: 0, list: [], kinds: new Set(), t: 0, show: 0, last: null, rep: 0 };
+const styleGears = (n, kinds) => n < 3 ? 0 : Math.floor(n * n / 3 * (1 + 0.2 * (kinds - 1)));
+function trickOf(e) {
+  switch (e.k) {
+    case 'jump': return e.flip === 'back' ? 'Backflip' : e.flip && e.flip !== 'none' ? (e.chain === 2 ? 'Double Flip' : 'Flip') : null;
+    case 'walljump': return 'Wall Jump';
+    case 'kill': return e.how === 'stomp' ? 'Stomp' : e.how === 'slide' ? 'Slide Tackle' : 'Scrap';
+    case 'spring': return 'Boing';
+    case 'ropefling': return 'Rope Fling';
+    case 'grapple': return 'Grapple';
+    case 'zipon': return 'Zipline';
+    case 'mantle': return 'Mantle';
+  }
+  return null;
+}
+function styleReset() { STYLE.n = 0; STYLE.list = []; STYLE.kinds.clear(); STYLE.t = 0; STYLE.last = null; STYLE.rep = 0; styleHud(); }
+// called each frame before the renderer eats s.ev
+function styleTick(s, dt) {
+  if (G.hub || G.mode !== 'play' || !s.stats) return;
+  for (const e of s.ev) {
+    if (e.p2) continue;
+    if ((e.k === 'hurt' || e.k === 'fall' || e.k === 'die') && STYLE.n) { if (STYLE.n >= 2) styleShow(`Combo lost ×${STYLE.n}`, 'lost'); styleReset(); continue; }
+    const tr = trickOf(e); if (!tr) continue;
+    // the same trick again keeps the combo going, but only twice in a row counts (no farming by hopping)
+    STYLE.t = 0; STYLE.rep = tr === STYLE.last ? STYLE.rep + 1 : 1; STYLE.last = tr;
+    if (STYLE.rep > 2) continue;
+    STYLE.n++; STYLE.kinds.add(tr); STYLE.list.push(tr); if (STYLE.list.length > 4) STYLE.list.shift();
+    styleHud();
+  }
+  if (!STYLE.n) return;
+  STYLE.t += s.P.g ? dt : 0;   // only time spent on the ground runs the combo down
+  if (s.state !== 'play' || STYLE.t > STYLE_GRACE) {
+    const g = styleGears(STYLE.n, STYLE.kinds.size);
+    if (g) { s.stats.style = (s.stats.style || 0) + g; s.stats.combo = Math.max(s.stats.combo || 0, STYLE.n); SFX.cp(); styleShow(`+${g} ⚙ style! ×${STYLE.n}`, 'bank'); }
+    styleReset();
+  }
+  const bar = $('#style i'); if (bar) bar.style.width = `${100 * (1 - STYLE.t / STYLE_GRACE)}%`;
+}
+function styleHud() {
+  const el = $('#style'); if (!el) return;
+  if (STYLE.n >= 2) { clearTimeout(STYLE.show); STYLE.msg = false; el.classList.remove('bank', 'lost'); el.classList.add('on'); el.innerHTML = `<b>×${STYLE.n}</b><span>${STYLE.list.join(' · ')}</span><i></i>`; }
+  else if (!STYLE.msg) el.classList.remove('on', 'bank', 'lost');
+}
+// a moment's message in the combo box: banked, or lost (it stays up a moment even though the combo is over)
+function styleShow(text, kind) {
+  const el = $('#style'); if (!el) return;
+  el.innerHTML = `<b>${text}</b>`; el.classList.remove('bank', 'lost'); void el.offsetWidth; el.classList.add('on', kind); STYLE.msg = true;
+  clearTimeout(STYLE.show); STYLE.show = setTimeout(() => { STYLE.msg = false; if (STYLE.n < 2) el.classList.remove('on', 'bank', 'lost'); }, 1400);
+  if (kind === 'bank') say(text);
+}
 
 /* ---------------- HUD ---------------- */
 const HUD = { hp: -1, max: -1, gears: -1, gun: '', ammo: '' };
@@ -179,35 +236,71 @@ function openShop(from, at) {
   }
   drawWardrobe();
 }
-// hair styles and hats as cards; hair and eye colours as swatches; a big preview of the whole robot
-function drawWardrobe() {
+/* The wardrobe: a preview with a detail panel beside it, then one tab per kind (hair, hats, ...) with a grid of small
+   tiles. Clicking a tile tries it on in the preview and shows its name and story in the panel; if it is yours it goes
+   straight on. Hats and capes with a main colour can be repainted any colour, free (TINTABLE in art.js). */
+const WR = { k: 'hair', id: null };
+const WR_TABS = { hair: '💇 Hair', hat: '🎩 Hats', face: '👀 Faces', cape: '🦸 Capes', trail: '✨ Trails' };
+function drawWardrobe(focus) {
   const box = $('#shopLook'); box.textContent = '';
+  const k = WR.k, sel = LOOKS[k][WR.id] ? WR.id : SAVE.look[k], d = LOOKS[k][sel], own = lookOwned(k, sel), on = SAVE.look[k] === sel;
+  const look = Object.assign({}, SAVE.look, { [k]: sel }), redraw = f => { drawWardrobe(f); };
+  // the top: the robot trying it on, what it is, and the free colours
   const top = document.createElement('div'); top.className = 'wtop';
-  const prev = document.createElement('div'); prev.className = 'wprev'; prev.appendChild(botIcon(SAVE.wear, 150, 150, SAVE.guns.pistol ? 'pistol' : null)); top.appendChild(prev);
+  const prev = document.createElement('div'); prev.className = 'wprev'; prev.appendChild(k === 'trail' ? lookIcon(k, look, 150, 150) : botIcon(SAVE.wear, 150, 170, SAVE.guns.pistol ? 'pistol' : null, look, true)); top.appendChild(prev);
+  const det = document.createElement('div'); det.className = 'wdet';
+  const status = on ? '<em>✓ wearing</em>' : own ? '<em>✓ yours</em>' : d.chal ? '<em class="lock">⚔ a challenge prize</em>' : d.relics ? `<em class="lock">🏺 museum gift: ${relicCount()} / ${d.relics} relics</em>` : `<em class="lock">⚙ ${d.cost} gears</em>`;
+  det.innerHTML = `<b>${d.name}</b><small>${d.tip}</small>${status}`;
+  const act = document.createElement('button'); act.className = 'btn mint';
+  if (on) { act.textContent = 'Wearing'; act.disabled = true; }
+  else if (own) { act.textContent = 'Wear'; act.onclick = () => { auInit(); SAVE.look[k] = sel; saveGame(); SFX.swap(); redraw('act'); }; }
+  else if (d.chal || d.relics) { act.textContent = d.chal ? 'Win it in a challenge' : 'Find more relics'; act.disabled = true; }
+  else { act.textContent = `Buy · ⚙ ${d.cost}`; if (SAVE.gears < d.cost) act.classList.add('poor'); act.onclick = () => { auInit(); buy(d.cost, () => { SAVE.owned[k][sel] = true; SAVE.look[k] = sel; }, d.name, { cat: 'look', kind: k, key: sel }); }; }
+  det.appendChild(act);
+  if (TINTABLE[k] && TINTABLE[k][sel]) {
+    const row = document.createElement('div'); row.className = 'swrow'; row.innerHTML = '<b>Colour <small>(free)</small></b>';
+    const key = k + ':' + sel, cur = SAVE.look.tints[key] || null;
+    for (const c of [null, ...TINTS]) {
+      const b = document.createElement('button'); b.className = 'swatch' + (c ? '' : ' orig') + (cur === c ? ' cur' : ''); b.style.setProperty('--c', c || TINTABLE[k][sel][0]);
+      b.setAttribute('aria-label', c ? `${d.name} colour ${c}` : `${d.name}: its own colour`); b.title = c || 'original'; b.dataset.tint = c || '';
+      b.onclick = () => { auInit(); if (c) SAVE.look.tints[key] = c; else delete SAVE.look.tints[key]; saveGame(); SFX.swap(); redraw(`.swatch[data-tint="${c || ''}"]`); };
+      row.appendChild(b);
+    }
+    det.appendChild(row);
+  }
+  top.appendChild(det);
   const sw = document.createElement('div'); sw.className = 'wsw';
-  for (const [k, label] of [['hairCol', 'Hair colour'], ['eyes', 'Eye glow']]) {
+  for (const [kk, label] of [['hairCol', 'Hair colour'], ['eyes', 'Eye glow']]) {
     const row = document.createElement('div'); row.className = 'swrow'; row.innerHTML = `<b>${label}</b>`;
-    for (const id in LOOKS[k]) {
-      const b = document.createElement('button'); b.className = 'swatch' + (SAVE.look[k] === id ? ' cur' : ''); b.style.setProperty('--c', LOOKS[k][id]);
-      b.setAttribute('aria-label', `${label}: ${id}`); b.title = id;
-      b.onclick = () => { auInit(); SAVE.look[k] = id; saveGame(); SFX.swap(); drawWardrobe(); box.querySelector(`.swatch[title="${id}"]`).focus(); };
+    for (const id in LOOKS[kk]) {
+      const b = document.createElement('button'); b.className = 'swatch' + (SAVE.look[kk] === id ? ' cur' : ''); b.style.setProperty('--c', LOOKS[kk][id]);
+      b.setAttribute('aria-label', `${label}: ${id}`); b.title = id; b.dataset.col = kk + id;
+      b.onclick = () => { auInit(); SAVE.look[kk] = id; saveGame(); SFX.swap(); redraw(`.swatch[data-col="${kk + id}"]`); };
       row.appendChild(b);
     }
     sw.appendChild(row);
   }
   top.appendChild(sw); box.appendChild(top);
-  for (const k of LOOK_KINDS) {
-    const grid = document.createElement('div'); grid.className = 'sgrid'; box.appendChild(grid);
-    for (const id in LOOKS[k]) {
-      const d = LOOKS[k][id], own = lookOwned(k, id), on = SAVE.look[k] === id, look = Object.assign({}, SAVE.look, { [k]: id });
-      const wear = () => { SAVE.look[k] = id; saveGame(); SFX.swap(); openShop(); };
-      const label = on ? 'Wearing' : own ? 'Wear' : d.chal ? '⚔ Challenge prize' : d.relics ? `🏺 ${relicCount()} / ${d.relics} relics` : `Buy · ⚙ ${d.cost}`;
-      const c = card(lookIcon(k, look, 110, 90), d.name, d.tip, d.relics ? `<em>museum gift: ${d.relics} relics</em>` : '', label, on || (!own && (d.relics || d.chal || (SAVE.gears < d.cost && 'poor'))),
-        own ? wear : d.chal ? null : () => buy(d.cost, () => { SAVE.owned[k][id] = true; SAVE.look[k] = id; }, d.name, { cat: 'look', kind: k, key: id }));
-      if (own) c.classList.add('owned'); if (on) c.classList.add('cur');
-      grid.appendChild(c);
-    }
+  // the tabs, then the tiles of this kind
+  const tabs = document.createElement('div'); tabs.className = 'wtabs'; tabs.setAttribute('role', 'tablist');
+  for (const kk of LOOK_KINDS) {
+    const b = document.createElement('button'); b.className = 'wtab' + (kk === k ? ' cur' : ''); b.textContent = WR_TABS[kk]; b.dataset.tab = kk; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', kk === k);
+    b.onclick = () => { if (WR.k === kk) return; SFX.click(); WR.k = kk; WR.id = null; redraw(`.wtab[data-tab="${kk}"]`); };
+    tabs.appendChild(b);
   }
+  box.appendChild(tabs);
+  const grid = document.createElement('div'); grid.className = 'wgrid';
+  for (const id in LOOKS[k]) {
+    const dd = LOOKS[k][id], mine = lookOwned(k, id), b = document.createElement('button');
+    b.className = 'wtile' + (mine ? ' own' : ' locked') + (SAVE.look[k] === id ? ' cur' : '') + (id === sel ? ' sel' : ''); b.dataset.id = id;
+    b.setAttribute('aria-label', `${dd.name}${SAVE.look[k] === id ? ', wearing' : mine ? '' : dd.chal ? ', challenge prize' : dd.relics ? `, ${dd.relics} relics` : `, ${dd.cost} gears`}`);
+    b.appendChild(lookIcon(k, Object.assign({}, SAVE.look, { [k]: id }), 76, 62));
+    b.insertAdjacentHTML('beforeend', `<span>${SAVE.look[k] === id ? '✓' : mine ? '' : dd.chal ? '⚔' : dd.relics ? '🏺' + dd.relics : '⚙' + dd.cost}</span>`);
+    b.onclick = () => { auInit(); WR.id = id; if (mine && SAVE.look[k] !== id) { SAVE.look[k] = id; saveGame(); SFX.swap(); } else SFX.click(); redraw(`.wtile[data-id="${id}"]`); };
+    grid.appendChild(b);
+  }
+  box.appendChild(grid);
+  if (focus) { let f = focus === 'act' ? det.querySelector('.btn') : box.querySelector(focus); if (!f || f.disabled) f = grid.querySelector('.sel'); if (f) f.focus({ preventScroll: true }); }
 }
 function card(pic, name, tip, extra, label, disabled, onBuy) {
   const c = document.createElement('div'); c.className = 'scard';
@@ -279,6 +372,53 @@ $('#btnShop').onclick = () => { auInit(); SFX.click(); openShop('title'); };
 /* ---------------- pause, scrapped, level clear ---------------- */
 function pauseGame() { if (G.mode !== 'play' || G.paused || G.sim.state !== 'play') return; G.paused = true; show('pause'); $('#btnRestart').style.display = G.hub ? 'none' : ''; $('#btnQuit').textContent = G.hub ? 'Title' : 'Hub'; $('#btnResume').focus(); }
 function resumeGame() { if (!G.paused) return; G.paused = false; hideAll(); IN.clear(); }
+// back to the last checkpoint, keeping your health (the R key, and the pause menu): for when you are stuck
+function toCheckpoint() { const s = G.sim; if (!s) return; const hp = s.P.hp; s.respawn(); s.P.hp = hp; styleReset(); syncHud(true); camUpdate(0, true); }
+$('#btnCheckpoint').onclick = () => { SFX.click(); resumeGame(); toCheckpoint(); };
+
+/* ---------------- fullscreen (F, or the button in settings) ---------------- */
+function toggleFullscreen() {
+  if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+}
+function syncFull() { $('#btnFull').textContent = document.fullscreenElement ? 'Leave fullscreen' : 'Go fullscreen'; }
+document.addEventListener('fullscreenchange', syncFull);
+$('#btnFull').onclick = () => { SFX.click(); toggleFullscreen(); };
+if (!document.documentElement.requestFullscreen) $('#fullRow').hidden = true;   // (iPhone Safari has none)
+
+/* ---------------- save backup ----------------
+   The save lives only in this browser's storage, so it can be copied out as text: SAVE_TAG and then base64 of its JSON
+   (as a code to paste, or a file). Loading one checks it, stores it and reloads, so the game starts over from it
+   (loadGame cleans up anything odd in it, like any save). */
+const SAVE_TAG = 'RUSTYPANTS1:';
+function saveCode() { let s = ''; for (const c of new TextEncoder().encode(JSON.stringify(SAVE))) s += String.fromCharCode(c); return SAVE_TAG + btoa(s); }
+function readSaveCode(text) {
+  const t = String(text || '').replace(/\s+/g, ''); if (!t.startsWith(SAVE_TAG)) return null;
+  try { const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.slice(SAVE_TAG.length)), c => c.charCodeAt(0)))); return o && typeof o === 'object' && Number.isFinite(o.gears) ? o : null; } catch (e) { return null; }
+}
+function loadSaveCode(text) {
+  const o = readSaveCode(text), msg = $('#saveMsg');
+  if (!o) { SFX.deny(); msg.textContent = 'That is not a rusty.pants save code (or part of it is missing).'; return; }
+  const n = Object.keys(o.done || {}).length;
+  if (!confirm(`Load this backup? It has ${n} level${n === 1 ? '' : 's'} done and ⚙ ${o.gears} gears.\nIt replaces the progress in this browser.`)) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) { msg.textContent = 'Could not store it: is browser storage turned off?'; return; }
+  location.reload();
+}
+$('#btnSaveCopy').onclick = () => {
+  SFX.click(); const code = saveCode(), msg = $('#saveMsg');
+  const fallback = () => { const box = $('#saveCode'); box.value = code; box.focus(); box.select(); msg.textContent = 'Your code is in the box: copy it with Ctrl+C.'; };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(() => { msg.textContent = '✓ Save code copied. Paste it somewhere safe.'; }, fallback);
+  else fallback();
+};
+$('#btnSaveFile').onclick = () => {
+  SFX.click(); const a = document.createElement('a'), url = URL.createObjectURL(new Blob([saveCode()], { type: 'text/plain' }));
+  a.href = url; a.download = `rustypants-save-${new Date().toISOString().slice(0, 10)}.txt`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('#saveMsg').textContent = '✓ Save file downloaded.';
+};
+$('#btnSaveLoad').onclick = () => { SFX.click(); loadSaveCode($('#saveCode').value); };
+$('#saveCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); loadSaveCode(e.target.value); } e.stopPropagation(); });
+$('#btnSavePick').onclick = () => { SFX.click(); $('#saveFile').click(); };
+$('#saveFile').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(loadSaveCode); e.target.value = ''; };
 $('#btnPause').onclick = () => { SFX.click(); pauseGame(); };
 $('#btnResume').onclick = () => { SFX.click(); resumeGame(); };
 const restart = () => startLevel(G.level, !!(G.rush || G.parent));
@@ -309,7 +449,9 @@ function openEnd() {
   if (medal && rank(medal[0]) < rank(oldMedal)) SAVE.medals[id] = medal[0];
   if (st.hard) st.gears = Math.round(st.gears * 1.5);   // (Rust Mode pays half as much again)
   if (lv.boss && !st.hits && !cheating()) SAVE.nohit[lv.id] = true;   // a boss beaten without a scratch: a shield on its card
-  SAVE.gears += st.gears; SAVE.stats.gears += st.gears; SAVE.stats.kills += st.kills; SAVE.stats.runs++;
+  const style = st.style || 0;   // bonus gears for style combos (styleTick)
+  SAVE.gears += st.gears + style; SAVE.stats.gears += st.gears + style; SAVE.stats.kills += st.kills; SAVE.stats.runs++;
+  if (st.combo) SAVE.stats.combo = Math.max(SAVE.stats.combo || 0, st.combo);
   saveGame();
   G.mode = 'end'; show('end');
   $('#endTitle').textContent = lv.boss ? lv.name + ' is scrap!' : 'Level clear!';
@@ -317,9 +459,10 @@ function openEnd() {
   $('#endSub').textContent = `${z.name} · ${lv.name}${first ? ' · first clear!' : ''}${cheat ? ' · 🕹 cheats on: no best time' : ''}`;
   $('#endStats').innerHTML = `<span>Time</span><b class="${newTime && prev ? 'new' : ''}">${fmtT(st.time)}</b>` +
     `<span>Gears</span><b>${st.gears} / ${st.gearsTotal}</b><span>Scrapped</span><b>${st.kills} / ${st.foes}</b>` +
+    (style ? `<span>Style</span><b>+${style} ⚙ · best combo ×${st.combo}</b>` : '') +
     (lv.boss ? '' : `<span>Top speed</span><b>${Math.round(st.top / 10)} km/h</b><span>Blueprint</span><b>${st.bp ? (bpNew ? '📘 found!' : '📘 got it') : SAVE.bp[id] ? '📘 (before)' : '—'}</b><span>Golden cogs</span><b>${st.cogsTotal ? [0, 1, 2].slice(0, st.cogsTotal).map(k => (SAVE.cogs[id] || 0) & (1 << k) ? '★' : '☆').join('') + (st.cogs & ~cogsWas ? ' new!' : '') : '—'}</b><span>Relic</span><b>${SAVE.relics[id] ? '🏺 ' + RustyPants.RELICS[id][0] : lv.room ? 'behind a secret door…' : '—'}</b>`) +
     (lv.par ? `<span>Medal</span><b>${medal ? medal[2] + ' ' + medal[0] : 'par ' + fmtT(lv.par)}</b>` : '');
-  $('#endGears').textContent = `+${st.gears} ⚙`;
+  $('#endGears').textContent = `+${st.gears + style} ⚙`;
   const k = z.levels.indexOf(lv), nextLv = z.levels[k + 1];
   // beating a boss for the first time plays the chapter's ending
   const after = then => { if (lv.boss && first && z.outro && STORIES[z.outro]) playStory(z.outro, then); else then(); };
@@ -372,7 +515,7 @@ $('#setMus').oninput = e => { PR().mvol = e.target.value / 100; $('#setMusOut').
 { const a = document.querySelector('[data-pref="assistMode"]'); if (a && !$('#rowHard')) a.closest('label').insertAdjacentHTML('afterend', '<label class="setrow" id="rowHard"><span>🔥 Rust Mode<small>For heroes who beat the Ringmaster: tougher foes, bosses with more health and faster attacks, one hit less for you. 50% more gears.</small></span><input type="checkbox" data-pref="hard"></label>'); }
 for (const el of $$('[data-pref]')) el.onchange = () => { const k = el.dataset.pref; PR()[k] = el.dataset.val ? (el.checked ? el.dataset.val : el.dataset.off) : el.checked; applyPrefs(); };
 for (const seg of $$('[data-seg]')) for (const b of $$('button', seg)) b.onclick = () => { PR()[seg.dataset.seg] = b.dataset.v; syncSettings(); applyPrefs(); SFX.click(); };
-function applyPrefs() { resize(); music(); syncTouch(); document.body.classList.toggle('speedo', !!PR().speedo); $('#fps').hidden = !PR().fps; saveGame(); }
+function applyPrefs() { resize(); music(); syncTouch(); applyTouchLayout(); document.body.classList.toggle('speedo', !!PR().speedo); $('#fps').hidden = !PR().fps; saveGame(); }
 $('#btnSettings').onclick = () => { auInit(); SFX.click(); openSettings(); };
 $('#btnSettings2').onclick = () => { SFX.click(); openSettings(); };
 $('#btnSettingsDone').onclick = () => { SFX.click(); closeSettings(); };

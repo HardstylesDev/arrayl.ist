@@ -815,7 +815,12 @@ function drawHubDoorSign(it, t) {
   const label = (it.n ? it.n + ' · ' : '') + it.label, w = ctx.measureText(label).width + 30;
   ctx.fillStyle = it.locked ? '#c9c3cf' : '#fff4e2'; ctx.strokeStyle = INK; ctx.lineWidth = 4; roundRect(ctx, x - w / 2, y - 196, w, 38, 10); ctx.fill(); ctx.stroke();
   ctx.fillStyle = INK; ctx.fillText(label, x, y - 169);
-  if (it.sub) { ctx.font = '600 15px Fredoka, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText(it.sub, x, y - 206); ctx.fillStyle = '#fff'; ctx.fillText(it.sub, x, y - 206); }
+  // a chapter: a pip per level (gold once done; the boss a skull, red until beaten)
+  if (it.pips && !it.locked && !it.near) {   // (standing at the door, its card lists the levels instead)
+    const n = it.pips.length, x0 = x - (n - 1) * 9;
+    it.pips.forEach((p, i) => { const px = x0 + i * 18, boss = p[0] === 'b', done = p[1] === '1'; ctx.fillStyle = done ? (boss ? '#ff4f5f' : '#ffd23f') : '#3a314a'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, y - 210, boss ? 7.5 : 6, 0, TAU); ctx.fill(); ctx.stroke();
+      if (boss) { ctx.fillStyle = done ? INK : '#c9c3cf'; ctx.fillRect(px - 3.5, y - 212, 2.5, 2.5); ctx.fillRect(px + 1, y - 212, 2.5, 2.5); } });
+  } else if (it.sub) { ctx.font = '600 15px Fredoka, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText(it.sub, x, y - 206); ctx.fillStyle = '#fff'; ctx.fillText(it.sub, x, y - 206); }
   ctx.textAlign = 'left';
   if (it.locked) {
     ctx.strokeStyle = '#8a8296'; ctx.lineWidth = 6; ctx.setLineDash([10, 6]);

@@ -64,7 +64,8 @@ function drawHangings(list, T) {
   ctx.restore();
 }
 function prepLevel(sim) {
-  const L = sim.L; if (L.rd) return L.rd;
+  // (one per place: the same town can be drawn as any place, two at once while it changes over)
+  const L = sim.L, rds = L.rds || (L.rds = {}); if (rds[sim.level.theme]) return rds[sim.level.theme];
   const rd = { ground: [], blocks: [], girders: [], loops: [], conv: [], ice: [], props: [] };
   // the dark places get lights of their own along the ground: lanterns in the mine, glowing mushrooms in the forest,
   // braziers in the castle (every 420 px or so, on the flat-ish bits)
@@ -152,7 +153,7 @@ function prepLevel(sim) {
     const inner = new Path2D(); b.pts.forEach((q, i) => i ? inner.lineTo(q[0], q[1]) : inner.moveTo(q[0], q[1]));
     rd.loops.push({ path: p, inner, box: { x0: b.cx - b.r - 60, x1: b.cx + b.r + 60, y0: b.cy - b.r - 40, y1: b.cy + b.r + 40 }, b });
   }
-  return (L.rd = rd);
+  return (rds[sim.level.theme] = rd);
 }
 // shift a polyline along its normals (normal = right of travel = up for a floor drawn left to right; d < 0 goes into the solid)
 function offsetPts(pts, d) {
@@ -240,25 +241,62 @@ function drawShadows(s) {
 // caves, the city, the factory, the scrapyard and the lab), moving faster than the world so they read as close.
 // Each place has its own set of pieces (FG, FG_TOP). A piece is a Path2D drawn twice: once nudged up in a pale tint,
 // then dark on top, which leaves a thin back-lit edge; some also have little lit bits (a lamp, a crystal, a drip).
+// A piece is a little see-through (FG_ALPHA), and fades right down whenever it covers something you need to see: you,
+// Nutsy, a foe or anything you can pick up or use (tested against the piece's real shape, not its box). The fade
+// eases in and out and holds a moment, so a piece does not flicker as you run between the blades of grass.
+const FG_ALPHA = 0.86, FG_SEE = 0.22, FGA = new Map();
+function fgTargets(s) {
+  const out = []; if (!s) return out;
+  const add = (x, y, r) => { const sx = (x - cam.x) * cam.z + W / 2, sy = (y - cam.y) * cam.z + H / 2, rr = r * cam.z; if (sx > -rr && sx < W + rr && sy > -rr && sy < H + rr) out.push([sx, sy, rr]); };
+  if (s.state !== 'dead') add(s.P.x, s.P.y - 18, 40); if (s.P2) add(s.P2.x, s.P2.y - 10, 30);
+  for (const it of s.items) if (!it.got && !it.hidden) add(it.x, it.y, 30);
+  for (const f of s.foes) if (!f.dead && !f.boss) add(f.x, f.y, (f.r || 20) + 8);
+  return out;
+}
 function drawForeground(th, t) {
   const A = ATMO[th]; if (!A || gfxQ() === 'low') return;
   const z = cam.z * 1.25, tw = 820, off = cam.x * 1.4, tops = FG_TOP[th], B = G.sim && G.sim.boss;
+  const fight = B && B.awake && !B.dead, tg = fgTargets(G.sim), dt = G.frameDt || 1 / 60;   // in a boss fight they keep out of the way
+  if (FGA.size > 120) FGA.clear();
   ctx.save();
-  if (B && B.awake && !B.dead) ctx.globalAlpha = 0.3;   // keep out of the way in a boss fight
   for (let k = Math.floor((off - W / 2 / z) / tw) - 1; k <= Math.ceil((off + W / 2 / z) / tw); k++) {
     const r = srnd(k * 977 + th.length * 31); if (r() < 0.28) continue;
     const x = W / 2 + (k * tw + r() * tw * 0.55 - off) * z, s = z * (0.75 + r() * 0.7), sway = Math.sin(t * 0.8 + k) * 4;
-    fgPiece(th, (FG[th] || FG.meadow), x, H + 4 * s, s, sway, r, false, t);
+    fgPiece(th, FG[th] || FG.meadow, x, H + 4 * s, s, sway, r, false, t, th + k, tg, dt, fight);
     // (pieces from the top stay small, in the upper edge of the screen, out of the way of play)
-    if (tops && r() < 0.55) fgPiece(th, tops, x + (260 + r() * 200) * z, -4 * s, s * (0.42 + r() * 0.16), sway, r, true, t);
+    if (tops && r() < 0.55) fgPiece(th, tops, x + (260 + r() * 200) * z, -4 * s, s * (0.42 + r() * 0.16), sway, r, true, t, th + k + 't', tg, dt, fight);
   }
   ctx.restore();
 }
-function fgPiece(th, set, x, y, s, sway, r, top, t) {
+// does piece p (drawn with the current transform, screen anchor x, y, scale s) cover any of the targets?
+function fgCovers(p, x, y, s, top, tg) {
+  for (const [tx, ty, rr] of tg) {
+    if (Math.abs(tx - x) > 270 * s + rr || (top ? ty > 440 * s + rr : ty < H - 440 * s - rr)) continue;
+    for (const [dx, dy] of [[0, 0], [rr, 0], [-rr, 0], [0, rr], [0, -rr], [rr * 0.7, rr * 0.7], [-rr * 0.7, -rr * 0.7], [rr * 0.7, -rr * 0.7], [-rr * 0.7, rr * 0.7]])
+      if (ctx.isPointInPath(p, (tx + dx) * DPR, (ty + dy) * DPR)) return true;
+  }
+  return false;
+}
+// the silhouette's fill: dark at the screen edge, lifting a little toward its tip, so it reads as a shape in the light
+const FG_GRAD = {};
+function fgShade(th, A) {
+  if (FG_GRAD[th]) return FG_GRAD[th];
+  const h = A.fg.replace('#', ''), c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), m = (A.rim || A.mist).split(',').map(Number);
+  const mix = (k, a) => `rgba(${c.map((v, i) => Math.round(v + (m[i] - v) * k)).join(',')},${a})`;
+  return (FG_GRAD[th] = [mix(0, 1), mix(0.1, 1), mix(0.26, 1)]);
+}
+function fgPiece(th, set, x, y, s, sway, r, top, t, key, tg, dt, fight) {
   const A = ATMO[th], p = new Path2D(), lit = set[(r() * set.length) | 0](p, r, sway, t);
   ctx.save(); ctx.translate(x, y); ctx.scale(r() < 0.5 ? s : -s, top ? -s : s);
+  let st = FGA.get(key); if (!st) FGA.set(key, st = { a: FG_ALPHA, hold: 0 });
+  st.hold = tg.length && fgCovers(p, x, y, s, top, tg) ? 0.35 : Math.max(0, st.hold - dt);
+  const want = fight ? 0.3 : st.hold > 0 ? FG_SEE : FG_ALPHA;
+  st.a += (want - st.a) * (1 - Math.exp(-dt * (want < st.a ? 12 : 5)));
+  ctx.globalAlpha = st.a;
   ctx.save(); ctx.translate(0, -3); ctx.fillStyle = `rgba(${A.rim || A.mist},0.4)`; ctx.fill(p); ctx.restore();
-  ctx.fillStyle = A.fg; ctx.fill(p);
+  const [c0, c1, c2] = fgShade(th, A), g = ctx.createLinearGradient(0, 30, 0, -320);
+  g.addColorStop(0, c0); g.addColorStop(0.45, c1); g.addColorStop(1, c2);
+  ctx.fillStyle = g; ctx.fill(p);
   if (lit && gfxQ() === 'high') { ctx.globalCompositeOperation = 'lighter'; lit(ctx, t); }
   ctx.restore();
 }
@@ -363,29 +401,53 @@ FG.manor = [
   (p, r) => { fgRect(p, -30, -280, 60, 310); p.moveTo(-34, -280); p.arc(0, -280, 34, Math.PI, 0); p.closePath(); fgRect(p, -40, 10, 80, 20); return (g, t) => fgGlow(g, 0, -250, 30, '255,220,140', 0.3); },   // a grandfather clock
   (p, r) => { p.moveTo(-90, 30); p.lineTo(-90, -60); p.quadraticCurveTo(-90, -130, -40, -130); p.lineTo(40, -130); p.quadraticCurveTo(90, -130, 90, -60); p.lineTo(90, 30); p.closePath(); fgRect(p, -110, -50, 30, 80); fgRect(p, 80, -50, 30, 80); },   // an armchair under a dust sheet
   (p, r) => { fgRect(p, -6, -200, 12, 230); fgRect(p, -60, -200, 120, 10); for (const x of [-54, 0, 54]) fgRect(p, x - 5, -232, 10, 32); return (g, t) => { for (const x of [-54, 0, 54]) fgGlow(g, x, -240, 40, '255,200,120', 0.5 + Math.sin(t * 11 + x) * 0.12); }; },   // a candelabra
+  (p, r) => { fgRect(p, -110, -300, 12, 330); fgRect(p, 98, -300, 12, 330); fgRect(p, -120, -312, 240, 14);
+    for (const y of [-220, -130, -40]) { fgRect(p, -110, y, 220, 10); let x = -100; while (x < 90) { const w = 10 + r() * 12, h = 50 + r() * 26, lean = r() < 0.15 ? 0.25 : 0; p.moveTo(x, y); p.lineTo(x + Math.sin(lean) * h, y - h); p.lineTo(x + w + Math.sin(lean) * h, y - h); p.lineTo(x + w, y); p.closePath(); x += w + 3 + (lean ? 10 : 0); } } },   // a tall bookcase, a few books leaning
 ];
 FG.carnival = [
   (p, r, sw) => { for (const [x, y, c] of [[-40, -280, 22], [0, -320, 24], [40, -290, 22], [-10, -250, 20]]) { fgStem(p, 0, 30, x + sw, y + c, 0, 1.5); fgEll(p, x + sw, y, c, c * 1.2, 0, 0, TAU); } },   // a bunch of balloons
   (p, r) => { fgRect(p, -70, -120, 140, 150); p.moveTo(-90, -120); p.lineTo(0, -190); p.lineTo(90, -120); p.closePath(); fgRect(p, -50, -100, 100, 40); },   // a popcorn stand
+  (p, r, sw) => { fgRect(p, -4, -320, 8, 350); fgEll(p, 0, -330, 14, 14, 0, 0, TAU); fgEll(p, -6, -150, 58, 24, 0, 0, TAU);
+    fgStem(p, 34, -158, 58, -218, -10, 13); fgEll(p, 76, -212, 28, 12, 0.5, 0, TAU); p.moveTo(52, -226); p.lineTo(58, -246); p.lineTo(66, -226); p.closePath();   // neck, head, ear
+    const leg = (pts, w) => { for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l * w, ny = (bx - ax) / l * w;
+      // wound clockwise like the ellipses, so where they overlap the nonzero fill adds up instead of cancelling into a hole
+      const q = [[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]]; let ar = 0; for (let k = 0; k < 4; k++) { const [x0, y0] = q[k], [x1, y1] = q[(k + 1) % 4]; ar += x0 * y1 - x1 * y0; } if (ar < 0) q.reverse();
+      q.forEach(([x, y], k) => k ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); fgEll(p, bx, by, w, w, 0, 0, TAU); } };
+    leg([[-46, -140], [-50, -104], [-54, -68]], 5); leg([[-26, -138], [-28, -100], [-28, -68]], 5);   // hind legs
+    for (const [x, y] of [[28, -138], [42, -140]]) leg([[x, y], [x + 28, y + 18], [x + 20, y + 46]], 5);   // front legs, prancing
+    p.moveTo(-58, -144); p.quadraticCurveTo(-90, -138, -98, -100); p.lineTo(-112, -100); p.quadraticCurveTo(-104, -150, -60, -160); p.closePath(); },   // a carousel horse on its pole
+  (p, r, sw) => { fgRect(p, -150, -230, 10, 260); fgRect(p, 140, -230, 10, 260); for (let i = 0; i < 9; i++) { const u = (i + 0.5) / 9, x = -145 + u * 290, y = -226 + Math.sin(u * Math.PI) * 50 + sw * Math.sin(u * Math.PI); p.moveTo(x - 13, y); p.lineTo(x + 13, y + 1); p.lineTo(x, y + 30); p.closePath(); }
+    fgStem(p, -145, -228, 145, -228, -100 - sw * 2, 1.5); fgRect(p, -40, -40, 80, 70); fgRing(p, 0, -70, 30, 22); },   // bunting between two posts, and a ring-toss crate
 ];
 FG.blossom = [
   (p, r, sw) => { fgBlades(p, -170, 170, 14, 40, 110, sw, r); for (const x of [-90, -20, 60, 120]) { fgStem(p, x, 30, x + sw, -70 - (x % 40), 0, 3); fgEll(p, x + sw, -76 - (x % 40), 12, 12, 0, 0, TAU); } },   // tall grass and flowers
   (p, r) => { fgRect(p, -90, -20, 180, 14); fgRect(p, -80, -20, 10, 50); fgRect(p, 70, -20, 10, 50); fgRect(p, -100, -140, 200, 16); fgRect(p, -70, -126, 10, 110); fgRect(p, 60, -126, 10, 110); },   // a garden gate
+  (p, r, sw) => { fgStem(p, -160, 30, -20 + sw, -210, 30, 9); fgStem(p, -70, -90, 90 + sw, -170, -20, 5); fgStem(p, -40, -160, -130 + sw, -250, 10, 4);
+    for (const [x, y, n] of [[-20, -214, 7], [90, -172, 6], [-130, -252, 6], [20, -140, 4], [-90, -200, 4]]) for (let k = 0; k < n + 3; k++) { const a = k / (n + 3) * TAU + r(), d = 6 + r() * 26, b = 9 + r() * 5; fgEll(p, x + sw + Math.cos(a) * d, y + Math.sin(a) * d * 0.7, b, b, 0, 0, TAU); } },   // a cherry branch in bloom
+  (p, r) => { fgRect(p, -34, -20, 68, 50); fgRect(p, -12, -110, 24, 90); fgRect(p, -40, -130, 80, 20); fgRect(p, -30, -190, 60, 60); p.moveTo(-70, -190); p.quadraticCurveTo(-30, -200, 0, -240); p.quadraticCurveTo(30, -200, 70, -190); p.closePath(); fgEll(p, 0, -250, 9, 12, 0, 0, TAU);
+    return (g, t) => { g.fillStyle = 'rgba(255,210,140,.35)'; g.fillRect(-20, -180, 40, 40); fgGlow(g, 0, -160, 70, '255,200,130', 0.45 + Math.sin(t * 2.2) * 0.06); }; },   // a stone lantern, lit
 ];
 FG.abyss = [
   (p, r, sw) => { for (let k = 0; k < 5; k++) { const x = -140 + k * 70; fgStem(p, x, 30, x + sw * 3 + (r() - 0.5) * 40, -200 - r() * 200, 30 * (r() - 0.5), 8); } return (g, t) => fgGlow(g, 0, -60, 80, '90,232,255', 0.25 + Math.sin(t * 1.5) * 0.1); },   // kelp
   (p, r) => { fgRock(p, -40, 110, 130); fgRock(p, 80, 70, 80); for (const [x, h] of [[-80, 60], [-30, 90], [40, 70]]) { fgStem(p, x, -40, x, -40 - h, 0, 5); fgEll(p, x, -40 - h, 14, 14, 0, 0, TAU); } return (g, t) => { for (const [x, h] of [[-80, 60], [-30, 90], [40, 70]]) fgGlow(g, x, -40 - h, 34, '200,140,255', 0.5 + Math.sin(t * 2 + x) * 0.2); }; },   // rocks with glowing anemones
+  (p, r, sw) => { const fan = (x0, y0, a, len, d) => { const x1 = x0 + Math.cos(a) * len + sw * 0.5, y1 = y0 + Math.sin(a) * len; fgStem(p, x0, y0, x1, y1, 0, 3 + d * 3); fgEll(p, x1, y1, 3 + d * 2, 3 + d * 2, 0, 0, TAU); if (d > 0) for (const da of [-0.55, 0, 0.5]) fan(x1, y1, a + da, len * 0.66, d - 1); }; fan(-10, 30, -Math.PI / 2, 100, 3); fan(-70, 30, -Math.PI / 2 - 0.45, 60, 2); fgRock(p, 60, 60, 40); },   // a branching coral fan
+  (p, r, sw, t) => { const o = 0.18 + Math.sin(t * 0.7) * 0.12; fgEll(p, 0, 0, 110, 36, 0, 0, Math.PI); p.closePath(); p.moveTo(-110, 0); p.quadraticCurveTo(-90, -120 * o - 30, 0, -150 * o - 30); p.quadraticCurveTo(90, -120 * o - 30, 110, 0); p.closePath(); fgRock(p, -120, 50, 30); fgRock(p, 130, 40, 24);
+    return (g, t) => fgGlow(g, 0, -12, 46, '220,240,255', 0.35 + o); },   // a giant clam, opening and closing on a glowing pearl
 ];
 FG.magma = [
   (p, r) => { for (let k = 0; k < 4; k++) { const x = -150 + k * 90 + r() * 20, h = 120 + r() * 220; p.moveTo(x, 30); p.lineTo(x, -h); p.lineTo(x + 24, -h - 14); p.lineTo(x + 48, -h); p.lineTo(x + 48, 30); p.closePath(); } },   // basalt columns
   (p, r) => { fgRock(p, -40, 120, 140); fgRock(p, 90, 80, 90); return (g, t) => fgGlow(g, -30, -40, 90, '255,120,40', 0.35 + Math.sin(t * 2) * 0.1); },   // a boulder, glowing underneath
   (p, r) => { fgStem(p, -20, 30, -40, -260, 10, 10); fgStem(p, -40, -260, 60, -300, 0, 6); p.moveTo(40, -300); p.lineTo(90, -300); p.lineTo(80, -230); p.lineTo(50, -230); p.closePath();
     return (g, t) => fgGlow(g, 65, -220, 70, '255,140,50', 0.6 + Math.sin(t * 7) * 0.1); },   // a crane arm with a pot of molten metal
+  (p, r) => { for (const [x, h, w, b] of [[-70, 170, 26, -20], [-20, 250, 34, 10], [40, 140, 22, 20], [90, 90, 18, 14]]) fgSpike(p, x, w, h, b); p.moveTo(-150, 30); p.quadraticCurveTo(0, -40, 150, 30);
+    return (g, t) => { g.strokeStyle = `rgba(255,${130 + Math.sin(t * 3) * 30 | 0},40,.8)`; g.lineWidth = 3; g.beginPath(); g.moveTo(-26, 20); g.lineTo(-14, -60); g.lineTo(-22, -120); g.moveTo(-14, -60); g.lineTo(-2, -90); g.moveTo(-70, 20); g.lineTo(-66, -70); g.stroke(); }; },   // obsidian shards with glowing cracks
 ];
 FG.temple = [
   (p, r) => { fgRect(p, -40, -340, 80, 370); fgRect(p, -60, -360, 120, 30); fgRect(p, -60, 10, 120, 24); return (g, t) => fgGlow(g, 0, -180, 50, '120,255,220', 0.3 + Math.sin(t * 1.3) * 0.1); },   // a carved pillar with a glowing rune
   (p, r, sw) => { fgBlades(p, -170, 170, 12, 60, 160, sw, r); for (let k = 0; k < 4; k++) fgLeaf(p, -120 + k * 80, 30, 120 + r() * 60, -Math.PI / 2 + (r() - 0.5) * 0.8 + sw * 0.01, 18); },   // reeds and big leaves
   (p, r) => { p.moveTo(-90, 30); p.lineTo(-80, -130); p.quadraticCurveTo(0, -200, 80, -130); p.lineTo(90, 30); p.closePath(); return (g, t) => { for (const x of [-30, 30]) fgGlow(g, x, -110, 26, '120,255,220', 0.5 + Math.sin(t * 2 + x) * 0.15); }; },   // a fallen stone head
+  (p, r, sw) => { fgRect(p, -50, 0, 100, 30); p.moveTo(-30, 0); p.quadraticCurveTo(-80, -60, -40, -130); p.lineTo(40, -130); p.quadraticCurveTo(80, -60, 30, 0); p.closePath(); fgRect(p, -52, -146, 104, 16); fgRing(p, -60, -80, 18, 10); fgRing(p, 60, -80, 18, 10);
+    for (let k = 0; k < 3; k++) { const x = -30 + k * 30; fgStem(p, x, -146, x + sw * 2 + (k - 1) * 20, -146 + 90 + k * 30, 12, 2.5); } },   // a stone urn with vines spilling out
 ];
 const FG_TOP = {
   manor: [
@@ -447,6 +509,8 @@ FG.sky = [
   (p, r) => { fgBlob(p, [[-130, 10, 50], [-60, -20, 70], [30, -30, 80], [120, 0, 60]]); },   // a cloud puff
   (p, r) => { fgRect(p, -40, -260, 80, 290); fgRect(p, -56, -280, 112, 24); fgRect(p, -56, 0, 112, 30); for (let x = -28; x <= 28; x += 18) fgRect(p, x - 3, -250, 6, 240); },   // a broken marble column
   (p, r, sw) => { for (const x of [-60, 60]) { fgStem(p, x, 30, x * 0.4 + sw * 2, -260, 0, 2); } fgEll(p, sw * 2, -320, 70, 80, 0, 0, TAU); fgRect(p, -20 + sw * 2, -244, 40, 30); },   // a balloon, tied down
+  (p, r, sw, t) => { fgRect(p, -5, -230, 10, 260); fgRect(p, -40, 0, 80, 30); const a = Math.sin(t * 0.6) * 0.5 + sw * 0.03; p.moveTo(-5, -232); p.lineTo(Math.cos(a) * 90, -240 + Math.sin(a) * 20); p.lineTo(Math.cos(a) * 70, -262 + Math.sin(a) * 20); p.lineTo(Math.cos(a) * 64, -238 + Math.sin(a) * 20); p.lineTo(5, -224); p.closePath();
+    for (const k of [-1, 1]) fgStem(p, 0, -180, k * 40, -180, 0, 2); fgEll(p, 0, -240, 10, 10, 0, 0, TAU); fgBlob(p, [[-110, 20, 40], [-60, 5, 50], [60, 10, 46], [120, 22, 34]]); },   // a weathervane in a bank of cloud
 ];
 FG_TOP.harbor = [
   (p, r, sw) => { for (const x of [-80, 60]) { fgStem(p, x, 30, x + sw * 2, -140, 0, 2); fgRect(p, x - 14 + sw * 2, -180, 28, 40); } return (g, t) => { for (const x of [-80, 60]) fgGlow(g, x + 2 * Math.sin(t), -160, 110, '255,200,120', 0.45); }; },   // hanging lanterns
@@ -521,7 +585,7 @@ function gatherLights(s, t) {
     else if (it.k === 'cp' && it.on) add(it.x, it.y - 80, 160, '46,230,166', 0.4);
     else if (it.k === 'beacon') add(it.x, it.y - 30, it.on ? 420 : 60, '255,160,60', it.on ? 0.75 + Math.sin(t * 11 + it.x) * 0.06 : 0.25);
   }
-  if (s.L.rd) for (const p of s.L.rd.props) { const fl = 0.85 + Math.sin(t * 9 + p.ph) * 0.06 + Math.sin(t * 23 + p.ph) * 0.04; if (p.k === 'lantern') add(p.x, p.y - 120, 300, '255,180,90', 0.6 * fl); else if (p.k === 'brazier') add(p.x, p.y - 70, 340, '255,140,50', 0.7 * fl); else if (p.k === 'magvent') add(p.x, p.y - 20, 300, '255,110,40', 0.65 * fl); else if (p.k === 'campfire') add(p.x, p.y - 30, 360, '255,150,60', 0.75 * fl); else if (p.k === 'candle') add(p.x, p.y - 64, 260, '255,200,120', 0.6 * fl); else if (p.k === 'anemone') add(p.x, p.y - 30, 240, '200,140,255', 0.5 + Math.sin(t * 2 + p.ph) * 0.12); else if (p.k === 'runestone') add(p.x, p.y - 50, 260, '120,255,220', 0.5 + Math.sin(t * 1.5 + p.ph) * 0.1); else add(p.x, p.y - 20, 200, '120,255,210', 0.45 + Math.sin(t * 2 + p.ph) * 0.08); }
+  for (const p of prepLevel(s).props) { const fl = 0.85 + Math.sin(t * 9 + p.ph) * 0.06 + Math.sin(t * 23 + p.ph) * 0.04; if (p.k === 'lantern') add(p.x, p.y - 120, 300, '255,180,90', 0.6 * fl); else if (p.k === 'brazier') add(p.x, p.y - 70, 340, '255,140,50', 0.7 * fl); else if (p.k === 'magvent') add(p.x, p.y - 20, 300, '255,110,40', 0.65 * fl); else if (p.k === 'campfire') add(p.x, p.y - 30, 360, '255,150,60', 0.75 * fl); else if (p.k === 'candle') add(p.x, p.y - 64, 260, '255,200,120', 0.6 * fl); else if (p.k === 'anemone') add(p.x, p.y - 30, 240, '200,140,255', 0.5 + Math.sin(t * 2 + p.ph) * 0.12); else if (p.k === 'runestone') add(p.x, p.y - 50, 260, '120,255,220', 0.5 + Math.sin(t * 1.5 + p.ph) * 0.1); else add(p.x, p.y - 20, 200, '120,255,210', 0.45 + Math.sin(t * 2 + p.ph) * 0.08); }
   for (const z of s.L.zones) if (z.k === 'lift' && (!z.sw || s.swOn(z))) add((z.x0 + z.x1) / 2, z.y1 - 60, 220, '73,200,255', 0.4);
   for (const f of s.foes) if (!f.dead && (f.k === 'drone' || f.k === 'turret' || f.k === 'swooper' || f.boss)) add(f.x, f.y, f.boss ? 260 : 90, '255,80,80', f.boss ? 0.35 : 0.3);
   return out;
@@ -852,12 +916,65 @@ function handleEvents(s) {
 }
 
 /* ---------------- drawing the world ---------------- */
-function render() {
-  const s = G.sim;
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (!s) { ctx.fillStyle = '#1c1226'; ctx.fillRect(0, 0, W, H); return; }
-  const th = s.level.theme, T = THEMES[th], t = G.t;
-  const sh = G.shake > 0.3 ? G.shake : 0, shx = sh ? rand(-sh, sh) : 0, shy = sh ? rand(-sh, sh) : 0;
+/* ---------------- the town changing from one place to another ----------------
+   G.hubX = { lvl, t0, dur }: the place the town was (its level object). For dur seconds the old place is drawn again
+   into a canvas of its own and laid over the new one, fading out evenly. Only the parts that belong to the place are
+   drawn twice: the back (sky, backdrop, mist, ground, props: renderBack) and the front (light, foreground, weather,
+   grade: renderFront, laid over a copy of the frame so it lights the same robot). The robot, the doors and the rest
+   are drawn once. G.ghost is set during the second drawing, so nothing that moves things along runs twice. */
+const XF = { back: null, front: null, snap: null };
+function xfCanvas(k) {
+  const c = XF[k] || (XF[k] = document.createElement('canvas')); if (c.width !== cvs.width || c.height !== cvs.height) { c.width = cvs.width; c.height = cvs.height; c.g = null; }
+  return c;
+}
+// (the back is only drawn again every other frame: it is fading away behind the robot, who is drawn fresh on top)
+function ghostDraw(k, base, X, fn) {
+  const c = xfCanvas(k);
+  if (k === 'back' && c.of === X && X.f & 1) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - X.u; ctx.drawImage(c, 0, 0); ctx.restore(); return; }
+  c.of = X;
+  const g = c.g || (c.g = c.getContext('2d')), s = G.sim, lv = s.level, glv = G.level;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height);
+  if (base) g.drawImage(base, 0, 0);
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  s.level = G.level = X.lvl; G.ghost = true;
+  try { drawInto(g, fn); } finally { s.level = lv; G.level = glv; G.ghost = false; }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - X.u; ctx.drawImage(c, 0, 0); ctx.restore();
+}
+/* The spread (Medium and Low graphics, which phones start on): instead of fading the whole screen, the new place opens
+   out from the door you passed, a window widening evenly to the screen's edges over the same time, with a soft glow on
+   its edges. The new place is drawn inside the window and the old one outside it, straight onto the screen: each pixel
+   once, no extra canvases or copies, so it costs about what a normal frame does. (A phone's GPU is short of pixels
+   to fill more than anything; the full crossfade fills the screen several times over.) */
+function spreadAt(X) {
+  if (PR().quality === 'high' || X.x === undefined) return null;
+  const cx = (X.x - cam.x) * cam.z + W / 2, far = Math.max(cx, W - cx) + 60;
+  return { cx, r: X.u * far, far };
+}
+// Only plain rectangle clips (anything else makes the GPU build a mask for every draw): the back is the old place
+// whole with the new one on top in the window; the front is the new place in the window and the old in the strips
+// either side of it.
+let SPR = null;   // while drawing one part of the spread: { a, b } (screen x), so the ground skips the tiles outside it
+function spreadDraw(old, a, b, fn) {
+  a = Math.max(a, -60); b = Math.min(b, W + 60); if (b - a < 1) return;
+  SPR = { a, b };
+  const s = G.sim, lv = s.level, glv = G.level;
+  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.beginPath(); ctx.rect(a, -10, b - a, H + 20); ctx.clip();
+  if (old) { s.level = G.level = G.hubX.lvl; G.ghost = true; }
+  try { fn(); } finally { ctx.restore(); s.level = lv; G.level = glv; G.ghost = false; SPR = null; }
+}
+function spreadSeam(sp, T) {   // a soft glow running along both edges of the window
+  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'lighter';
+  const hx = [T.edge2, T.edge].find(c => /^#[0-9a-f]{6}$/i.test(c || '')), col = hx ? rgbOf(hx) : '255,255,255';
+  for (const d of [-1, 1]) { const x = sp.cx + d * sp.r; if (x < -30 || x > W + 30) continue;
+    const g = ctx.createLinearGradient(x - 26, 0, x + 26, 0); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.5, `rgba(${col},0.55)`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.fillRect(x - 26, 0, 52, H); }
+  ctx.restore();
+}
+function hubFade() {
+  const X = G.hubX; if (!X) return null;
+  X.u = clamp((G.t - X.t0) / X.dur, 0, 1); X.f = (X.f || 0) + 1; if (X.u >= 1 || !G.hub) { G.hubX = null; return null; }
+  return X;
+}
+function renderBack(s, th, T, t, shx, shy) {
   drawBackdrop(th, { x: cam.x, y: cam.y, z: cam.z }, t);
   drawMist(th, t);
   ctx.save();
@@ -874,7 +991,8 @@ function render() {
   for (const lp of rd.loops) if (vis(lp.box, 20)) drawLoop(lp, T);
   const tex = pattern(T.tex);
   drawWaterBack(s, th);
-  for (const gr of rd.ground) if (vis(gr.box, 40)) drawGround(gr, T, tex, s);
+  drawGroundTiles(rd, T, tex, shx, shy);
+  for (const gr of rd.ground) if (vis(gr.box, 40)) groundLive(gr, T, s);
   for (const cv of rd.conv) if (cv.x1 > view.x0 && cv.x0 < view.x1) drawConveyor(cv, t);
   for (const ic of rd.ice) if (ic[ic.length - 1][0] > view.x0 && ic[0][0] < view.x1) drawIce(ic, t);
   for (const z of L.zones) if (z.k === 'wind' && vis({ x0: z.x0, x1: z.x1, y0: z.y0, y1: z.y1 }, 40)) drawWind(z, t, s);
@@ -883,6 +1001,29 @@ function render() {
   for (const h of L.haz) drawHaz(h, t, s, T);
   drawTunnels(s, t);
   for (const p of rd.props) if (p.x > view.x0 - 120 && p.x < view.x1 + 120) drawProp(p, t);
+  ctx.restore();
+}
+function renderFront(s, th, t, live) {
+  drawLightShafts(th, t);
+  drawLighting(s, th, t);
+  drawForeground(th, t);
+  drawWeather(th, cam, t);
+  if (live && G.mode === 'play') weatherEvents(s, th, G.frameDt || 1 / 60);
+  drawGrade(th);
+}
+function render() {
+  const s = G.sim;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (!s) { ctx.fillStyle = '#1c1226'; ctx.fillRect(0, 0, W, H); return; }
+  const th = s.level.theme, T = THEMES[th], t = G.t, X = hubFade();
+  const sh = G.shake > 0.3 ? G.shake : 0, shx = sh ? rand(-sh, sh) : 0, shy = sh ? rand(-sh, sh) : 0;
+  const sp = X && spreadAt(X);
+  if (sp) { for (const [a, b] of [[-60, sp.cx - sp.r], [sp.cx + sp.r, W + 60]]) spreadDraw(true, a, b, () => renderBack(s, X.lvl.theme, THEMES[X.lvl.theme], t, shx, shy)); spreadDraw(false, sp.cx - sp.r, sp.cx + sp.r, () => renderBack(s, th, T, t, shx, shy)); }
+  else renderBack(s, th, T, t, shx, shy);
+  if (X && !sp) ghostDraw('back', null, X, () => renderBack(s, X.lvl.theme, THEMES[X.lvl.theme], t, shx, shy));
+  ctx.save();
+  ctx.translate(W / 2 + shx, H / 2 + shy); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+  const L = s.L;
   // things
   for (const it of s.items) if (!it.got && it.k !== 'cp' && it.k !== 'door' && it.x > view.x0 - 60 && it.x < view.x1 + 60 && it.y > view.y0 - 60 && it.y < view.y1 + 60 && (!it.hidden || hiddenSeen(it, s))) drawItem(it, t);
   for (const f of s.foes) if (!f.dead && !f.boss && (f.k === 'turret' || f.k === 'drone') && f.x > view.x0 - 900 && f.x < view.x1 + 900) drawSearchlight(f, t);
@@ -912,16 +1053,22 @@ function render() {
   drawParts();
   for (const h of L.haz) if (h.k === 'molten') drawMoltenFront(h, t);
   ctx.restore();
-  drawLightShafts(th, t);
-  drawLighting(s, th, t);
-  drawForeground(th, t);
-  drawWeather(th, cam, t);
-  if (G.mode === 'play') weatherEvents(s, th, G.frameDt || 1 / 60);
-  drawGrade(th);
+  if (sp) {
+    spreadDraw(false, sp.cx - sp.r, sp.cx + sp.r, () => renderFront(s, th, t, true));
+    for (const [a, b] of [[-60, sp.cx - sp.r], [sp.cx + sp.r, W + 60]]) spreadDraw(true, a, b, () => renderFront(s, X.lvl.theme, t, false));
+    spreadSeam(sp, T);
+  }
+  else {
+    let snap = null;
+    if (X) { snap = xfCanvas('snap'); const g = snap.g || (snap.g = snap.getContext('2d')); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(cvs, 0, 0); }
+    renderFront(s, th, t, true);
+    if (X) ghostDraw('front', snap, X, () => renderFront(s, X.lvl.theme, t, false));
+  }
   // what the foes are thinking, over the top of the lighting (so you can see a ? in the dark)
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
   for (const f of s.foes) if (!f.dead && !f.boss && f.aware && f.aware !== 'calm' && f.x > view.x0 - 100 && f.x < view.x1 + 100) drawAware(f, t);
   if (s.boss && s.boss.cue && !s.boss.dead) drawBossCue(s.boss, t, s);
+  if (G.hub && G.mode === 'play') for (const it of s.items) if (it.k === 'door' && it.near) drawDoorCard(it, t);   // (what a door is, readable even in the dark)
   ctx.restore();
   drawFlyers(G.frameDt || 1 / 60);
   drawSpeedLines(s.P, t);
@@ -942,7 +1089,104 @@ function drawWaterBack(s, th) {
   for (const z of s.waters) { const ws = s.waterY(z); if (ws >= z.y1 - 4 || !vis({ x0: z.x0, x1: z.x1, y0: ws - 60, y1: z.y1 }, 60)) continue;
     const g = ctx.createLinearGradient(0, ws, 0, Math.min(z.y1, ws + 420)); g.addColorStop(0, `rgba(${C[0]},0.8)`); g.addColorStop(1, `rgba(${C[1]},0.95)`); ctx.fillStyle = g; ctx.fillRect(z.x0 - 36, ws + 2, z.x1 - z.x0 + 72, z.y1 - ws + 30); }
 }
-function drawGround(gr, T, tex, s) {
+/* ---------------- ground tiles ----------------
+   The ground hardly ever changes, but it is a lot of long paths, clips and strokes, and redrawing it every frame was the
+   biggest share of the GPU's work. So the still part of it is drawn once into tiles of GT_TILE x GT_TILE world px, and
+   each frame just stamps the tiles down. A zoom level is a step of 12%; when the zoom moves to a new step, a few tiles a
+   frame are redrawn sharp, and until then the tiles of the old step are stretched to fit.
+   The bits that move (grass, swaying roots, rock wet from water that can rise) are drawn live on top: groundLive. */
+// (a set of tiles per prepared level: the town drawn as two places at once while it changes over keeps both)
+const GT = { sets: new Map(), cells: null, px: 0, frame: 0 }, GT_TILE = 256, GT_PAD = 60, GT_MAXPX = 40e6;
+function dropCaches() { GT.sets.clear(); GT.px = 0; BGC.th = {}; }
+function drawGroundTiles(rd, T, tex, shx, shy) {
+  let set = GT.sets.get(rd);
+  if (!set) { if (GT.sets.size >= 3) { for (const [k, o] of GT.sets) if (k !== rd) { GT.sets.delete(k); GT.px -= o.px; break; } } GT.sets.set(rd, set = { cells: new Map(), px: 0 }); }
+  GT.set = set; GT.cells = set.cells;
+  const fr = ++GT.frame, lv = Math.ceil(Math.log2(cam.z * DPR) * 6), sc = 2 ** (lv / 6);   // drawn at least as sharp as the screen
+  const S = GT_TILE, i0 = Math.floor((view.x0 - 20) / S), i1 = Math.floor((view.x1 + 20) / S), j0 = Math.floor((view.y0 - 20) / S), j1 = Math.floor((view.y1 + 20) / S);
+  const sx = x => Math.round(((x - cam.x) * cam.z + W / 2 + shx) * DPR), sy = y => Math.round(((y - cam.y) * cam.z + H / 2 + shy) * DPR);
+  let budget = 3;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const key = i + ',' + j; let cell = GT.cells.get(key);
+    if (!cell) {
+      const x0 = i * S - GT_PAD, x1 = (i + 1) * S + GT_PAD, y0 = j * S - GT_PAD, y1 = (j + 1) * S + GT_PAD;
+      cell = { i, j, grounds: rd.ground.filter(gr => gr.box.x1 > x0 && gr.box.x0 < x1 && gr.box.y1 > y0 && gr.box.y0 < y1), tiles: new Map() };
+      GT.cells.set(key, cell);
+    }
+    if (!cell.grounds.length) continue;
+    if (SPR) { const a = (i * S - cam.x) * cam.z + W / 2, b = a + S * cam.z; if (b <= SPR.a || a >= SPR.b) continue; }   // (outside this part of the spread)
+    let tile = cell.tiles.get(lv);
+    if (!tile) {
+      let near = null; for (const t of cell.tiles.values()) if (!near || Math.abs(t.lv - lv) < Math.abs(near.lv - lv)) near = t;
+      if (near && budget <= 0) tile = near;
+      else if (budget <= 0 && G.hubX && !G.ghost && !SPR) continue;   // the town changing over: the new place is hidden under the old at first, so its tiles can come a few at a time
+      else { budget--; tile = groundTile(cell, lv, sc, T, tex); }
+    }
+    tile.used = fr;
+    const x0 = sx(i * S), y0 = sy(j * S);
+    ctx.drawImage(tile.cv, x0, y0, sx((i + 1) * S) - x0, sy((j + 1) * S) - y0);
+  }
+  ctx.restore();
+  if (GT.px > GT_MAXPX) {   // too much memory in tiles: let go of the ones not seen for longest
+    const all = []; for (const c of GT.cells.values()) for (const t of c.tiles.values()) all.push([t, c]);
+    all.sort((a, b) => a[0].used - b[0].used);
+    for (const [t, c] of all) { if (GT.px <= GT_MAXPX * 0.75 || t.used === fr) break; c.tiles.delete(t.lv); GT.px -= t.cv.width * t.cv.height; GT.set.px -= t.cv.width * t.cv.height; t.cv.width = t.cv.height = 0; }
+  }
+}
+function groundTile(cell, lv, sc, T, tex) {
+  const S = GT_TILE, n = Math.ceil(S * sc), cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const g = cv.getContext('2d'), k = n / S, was = { ...view };
+  g.setTransform(k, 0, 0, k, -cell.i * S * k, -cell.j * S * k);
+  Object.assign(view, { x0: cell.i * S, x1: (cell.i + 1) * S, y0: cell.j * S, y1: (cell.j + 1) * S });
+  try { drawInto(g, () => { for (const gr of cell.grounds) drawGround(gr, T, tex); }); } finally { Object.assign(view, was); }
+  const tile = { cv, lv, used: 0 }; cell.tiles.set(lv, tile); GT.px += n * n; GT.set.px += n * n;
+  return tile;
+}
+// the moving bits of a stretch of ground, drawn each frame over its tiles
+function groundLive(gr, T, s) {
+  if (s && PR().quality !== 'low') for (const z of s.waters) {
+    const ws = s.waterY(z); if (ws >= z.y1 - 4 || z.x1 < gr.box.x0 - 80 || z.x0 > gr.box.x1 + 80 || ws < gr.box.y0 - 40 || ws > gr.box.y1 + 40) continue;
+    ctx.save(); ctx.clip(gr.fill);
+    const wet = ctx.createLinearGradient(0, ws - 26, 0, ws + 20); wet.addColorStop(0, 'rgba(10,20,40,0)'); wet.addColorStop(1, 'rgba(10,20,40,.35)');
+    for (const [side, d] of [[z.x0, -1], [z.x1, 1]]) { ctx.fillStyle = wet; ctx.fillRect(Math.min(side, side + d * 60), ws - 26, 60, 46); }
+    for (const [side, d] of [[z.x0, -1], [z.x1, 1]]) {   // soaked rock along each wall, fading away from it and with depth
+      const hg = ctx.createLinearGradient(side, 0, side + d * 70, 0); hg.addColorStop(0, 'rgba(20,50,50,.4)'); hg.addColorStop(1, 'rgba(20,50,50,0)');
+      ctx.fillStyle = hg; ctx.fillRect(Math.min(side, side + d * 70), ws + 10, 70, Math.min(220, z.y1 - ws)); }
+    ctx.strokeStyle = 'rgba(60,120,80,.45)'; ctx.lineWidth = 3; ctx.beginPath();
+    for (const side of [z.x0, z.x1]) for (let k = 0; k < 5; k++) { const x = side + (side === z.x0 ? -1 : 1) * (6 + k * 11), l = 18 + ((x * 7) % 26); ctx.moveTo(x, ws + 6); ctx.quadraticCurveTo(x + 3, ws + 6 + l * 0.5, x - 1, ws + 6 + l); }
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (gr.under) drawHangings(gr.hang, T);
+  if (gr.blades) {
+    // grass: each blade sways in the breeze, and leans away as you run through it
+    const P = G.sim && G.sim.P, t = G.t, path = new Path2D();
+    for (const [x, y, tx, ty, nx, ny, h] of gr.blades) {
+      if (x < view.x0 - 20 || x > view.x1 + 20 || y < view.y0 - 20 || y > view.y1 + 20) continue;
+      let bend = Math.sin(t * 1.7 + x * 0.05) * 1.6;
+      if (P) { const dx = x - P.x, dy = P.y + 16 - y; if (Math.abs(dx) < 70 && Math.abs(dy) < 50) bend += Math.sign(dx || 1) * (1 - Math.abs(dx) / 70) * 10 + clamp(P.vx * 0.008, -5, 5); }
+      for (const o of [-4, 0, 4]) { const hh = h - Math.abs(o); path.moveTo(x + tx * o, y + ty * o); path.quadraticCurveTo(x + tx * o * 1.3 + nx * hh * 0.6, y + ty * o * 1.3 + ny * hh * 0.6, x + tx * (o * 1.6 + bend) + nx * hh, y + ty * (o * 1.6 + bend) + ny * hh); }
+    }
+    ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(20,10,30,.7)'; ctx.lineWidth = 4.2; ctx.stroke(path); ctx.strokeStyle = T.tuft || '#7fd862'; ctx.lineWidth = 2.2; ctx.stroke(path);
+    // flowers (or fallen leaves), batched into one path per colour: one fill per colour and one inked outline for all
+    const byCol = new Map(), ink = new Path2D(), mid = new Path2D();
+    for (const [x, y, c, k] of gr.flowers) {
+      if (x < view.x0 - 20 || x > view.x1 + 20) continue;
+      let p = byCol.get(c); if (!p) byCol.set(c, p = new Path2D());
+      if (T.leaves) { const a = (k * 1.7) % 3; for (const q of [p, ink]) { q.moveTo(x + Math.cos(a) * 6, y + Math.sin(a) * 6); q.ellipse(x, y, 6, 3, a, 0, TAU); } continue; }
+      for (const q of [p, ink]) { q.moveTo(x + 4.5, y); q.arc(x, y, 4.5, 0, TAU); }
+      mid.moveTo(x + 1.6, y); mid.arc(x, y, 1.6, 0, TAU);
+    }
+    if (byCol.size) {
+      for (const [c, p] of byCol) { ctx.fillStyle = c; ctx.fill(p); }
+      ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(ink);
+      if (!T.leaves) { ctx.fillStyle = '#ffb03f'; ctx.fill(mid); }
+    }
+  }
+}
+// the still part of a stretch of ground (drawn into the tiles)
+function drawGround(gr, T, tex) {
   ctx.fillStyle = tex; ctx.fill(gr.fill);
   // a dark fade with depth so the deep ground does not shout
   // rock strata at fixed heights in the world, so they run on unbroken from one stretch of ground to the next
@@ -952,17 +1196,6 @@ function drawGround(gr, T, tex, s) {
       const yb = k * 170 + 40; ctx.beginPath();
       for (let x = Math.floor(x0 / 40) * 40; x <= x1 + 40; x += 40) { const y = yb + Math.sin(x * 0.004 + k * 1.3) * 22 + Math.sin(x * 0.013 + k * 2.1) * 7; x === Math.floor(x0 / 40) * 40 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
       ctx.strokeStyle = `rgba(0,0,0,${0.1 + (k % 3) * 0.04})`; ctx.lineWidth = 34 + (k % 2) * 22; ctx.stroke();
-    }
-    if (s) for (const z of s.waters) {
-      const ws = s.waterY(z); if (ws >= z.y1 - 4 || z.x1 < gr.box.x0 - 80 || z.x0 > gr.box.x1 + 80 || ws < gr.box.y0 - 40 || ws > gr.box.y1 + 40) continue;
-      const wet = ctx.createLinearGradient(0, ws - 26, 0, ws + 20); wet.addColorStop(0, 'rgba(10,20,40,0)'); wet.addColorStop(1, 'rgba(10,20,40,.35)');
-      for (const [side, d] of [[z.x0, -1], [z.x1, 1]]) { ctx.fillStyle = wet; ctx.fillRect(Math.min(side, side + d * 60), ws - 26, 60, 46); }
-      for (const [side, d] of [[z.x0, -1], [z.x1, 1]]) {   // soaked rock along each wall, fading away from it and with depth
-        const hg = ctx.createLinearGradient(side, 0, side + d * 70, 0); hg.addColorStop(0, 'rgba(20,50,50,.4)'); hg.addColorStop(1, 'rgba(20,50,50,0)');
-        ctx.fillStyle = hg; ctx.fillRect(Math.min(side, side + d * 70), ws + 10, 70, Math.min(220, z.y1 - ws)); }
-      ctx.strokeStyle = 'rgba(60,120,80,.45)'; ctx.lineWidth = 3; ctx.beginPath();
-      for (const side of [z.x0, z.x1]) for (let k = 0; k < 5; k++) { const x = side + (side === z.x0 ? -1 : 1) * (6 + k * 11), l = 18 + ((x * 7) % 26); ctx.moveTo(x, ws + 6); ctx.quadraticCurveTo(x + 3, ws + 6 + l * 0.5, x - 1, ws + 6 + l); }
-      ctx.stroke();
     }
     ctx.restore();
   }
@@ -976,7 +1209,6 @@ function drawGround(gr, T, tex, s) {
     // the underside of a slab: in its own shadow, with an inked edge
     ctx.save(); ctx.clip(gr.fill); const sh = ctx.createLinearGradient(0, gr.base - 110, 0, gr.base); sh.addColorStop(0, 'rgba(10,5,20,0)'); sh.addColorStop(1, 'rgba(10,5,20,.55)'); ctx.fillStyle = sh; ctx.fillRect(gr.box.x0 - 40, gr.base - 110, gr.box.x1 - gr.box.x0 + 80, 112); ctx.restore();
     ctx.strokeStyle = 'rgba(20,10,30,.7)'; ctx.lineWidth = 3; ctx.stroke(gr.under);
-    drawHangings(gr.hang, T);
   }
   ctx.strokeStyle = 'rgba(20,10,30,.55)'; ctx.lineWidth = 4; ctx.save(); ctx.translate(0, -1.5); ctx.stroke(gr.edge); ctx.restore();
   ctx.strokeStyle = T.edge2; ctx.lineWidth = 3; ctx.stroke(gr.edge);
@@ -985,23 +1217,6 @@ function drawGround(gr, T, tex, s) {
   if (gr.clumps.length) {
     const M = gr.moss;
     for (const [x, y, r] of gr.clumps) { if (x < view.x0 - 30 || x > view.x1 + 30) continue; ctx.fillStyle = M[0]; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI); ctx.arc(x - r * 0.6, y, r * 0.6, Math.PI * 0.5, Math.PI * 1.5); ctx.fill(); ctx.fillStyle = M[1]; ctx.beginPath(); ctx.arc(x - r * 0.2, y + r * 0.35, r * 0.35, 0, TAU); ctx.fill(); }
-  }
-  if (gr.blades) {
-    // grass: each blade sways in the breeze, and leans away as you run through it
-    const P = G.sim && G.sim.P, t = G.t, path = new Path2D();
-    for (const [x, y, tx, ty, nx, ny, h] of gr.blades) {
-      if (x < view.x0 - 20 || x > view.x1 + 20 || y < view.y0 - 20 || y > view.y1 + 20) continue;
-      let bend = Math.sin(t * 1.7 + x * 0.05) * 1.6;
-      if (P) { const dx = x - P.x, dy = P.y + 16 - y; if (Math.abs(dx) < 70 && Math.abs(dy) < 50) bend += Math.sign(dx || 1) * (1 - Math.abs(dx) / 70) * 10 + clamp(P.vx * 0.008, -5, 5); }
-      for (const o of [-4, 0, 4]) { const hh = h - Math.abs(o); path.moveTo(x + tx * o, y + ty * o); path.quadraticCurveTo(x + tx * o * 1.3 + nx * hh * 0.6, y + ty * o * 1.3 + ny * hh * 0.6, x + tx * (o * 1.6 + bend) + nx * hh, y + ty * (o * 1.6 + bend) + ny * hh); }
-    }
-    ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(20,10,30,.7)'; ctx.lineWidth = 4.2; ctx.stroke(path); ctx.strokeStyle = T.tuft || '#7fd862'; ctx.lineWidth = 2.2; ctx.stroke(path);
-    for (const [x, y, c, k] of gr.flowers) {
-      if (x < view.x0 - 20 || x > view.x1 + 20) continue;
-      ctx.fillStyle = c; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath();
-      if (T.leaves) { ctx.ellipse(x, y, 6, 3, (k * 1.7) % 3, 0, TAU); ctx.fill(); ctx.stroke(); continue; }   // fallen leaves
-      ctx.arc(x, y, 4.5, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffb03f'; ctx.beginPath(); ctx.arc(x, y, 1.6, 0, TAU); ctx.fill();
-    }
   }
 }
 function drawLoop(lp, T) {
@@ -1283,7 +1498,7 @@ function drawHaz(h, t, s, T) {
     ctx.fillStyle = '#4a4458'; ctx.fillRect(x0 + 6, st.y + 30, h.w - 12, 10);
     // a warning shadow on the ground
     if (st.warn > 0 || st.danger) { ctx.fillStyle = `rgba(255,40,40,${0.15 + (st.warn || 1) * 0.25})`; ctx.fillRect(x0, h.yg - 6, h.w, 6); }
-    if (st.slam && !h.slammed) { h.slammed = true; const d = Math.abs(h.x - s.P.x); if (d < 900) { SFX.slam(clamp(1 - d / 900, 0.1, 1)); if (d < 500) shake(5); sparks(h.x - h.w / 2, h.yg - 4, 5, Math.PI, 1, 300); sparks(h.x + h.w / 2, h.yg - 4, 5, 0, 1, 300); steam(h.x, h.yg - 10, 4, 0, -40); } }
+    if (st.slam && !h.slammed && !G.ghost) { h.slammed = true; const d = Math.abs(h.x - s.P.x); if (d < 900) { SFX.slam(clamp(1 - d / 900, 0.1, 1)); if (d < 500) shake(5); sparks(h.x - h.w / 2, h.yg - 4, 5, Math.PI, 1, 300); sparks(h.x + h.w / 2, h.yg - 4, 5, 0, 1, 300); steam(h.x, h.yg - 10, 4, 0, -40); } }
     if (!st.slam) h.slammed = false;
   } else if (h.k === 'laser') {
     if (h.x < view.x0 - 50 || h.x > view.x1 + 50) return;
@@ -1461,7 +1676,7 @@ function drawTunnels(s, t) {
   const P = s.P, T = THEMES[G.level.theme] || THEMES.meadow;
   for (const z of s.L.zones) {
     if (z.k !== 'hidden' || z.x1 < view.x0 - 100 || z.x0 > view.x1 + 100 || z.y1 < view.y0 - 100 || z.y0 > view.y1 + 100) continue;
-    z.rev = (z.rev || 0) + ((tunnelIn(z, P) ? 1 : 0) - (z.rev || 0)) * Math.min(1, G.frameDt * 6);
+    if (!G.ghost) z.rev = (z.rev || 0) + ((tunnelIn(z, P) ? 1 : 0) - (z.rev || 0)) * Math.min(1, G.frameDt * 6);
     const { x0, x1, y0, y1 } = z;
     // the clues: hairline cracks round the opening, and the odd mote of dust drifting out of the rock
     ctx.save(); ctx.strokeStyle = 'rgba(20,10,30,.6)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath();
@@ -1489,7 +1704,7 @@ function drawTunnels(s, t) {
 // the secret door in a tunnel: an old stone arch with light behind it
 function drawTunnelDoor(it, t) {
   const x = it.x, y = it.y, got = SAVE.relics[G.level.id];
-  it.openT = clamp((it.openT || 0) + (it.near ? 0.06 : -0.04), 0, 1);
+  if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near ? 0.06 : -0.04), 0, 1);
   ctx.save(); ctx.lineJoin = 'round';
   ctx.fillStyle = '#5a5468'; ctx.strokeStyle = INK; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(x - 48, y); ctx.lineTo(x - 48, y - 80); ctx.quadraticCurveTo(x - 48, y - 128, x, y - 130); ctx.quadraticCurveTo(x + 48, y - 128, x + 48, y - 80); ctx.lineTo(x + 48, y);
@@ -1534,7 +1749,7 @@ function drawSearchlight(f, t) {
 function drawSecretDoor(it, t, s) {
   if (it.hidden) return drawTunnelDoor(it, t);
   const x = it.x, y = it.y, P = s.P, d = Math.hypot(P.x - x, P.y - 40 - y), near = clamp(1 - (d - 70) / 150, 0, 1), got = SAVE.relics[G.level.id];
-  it.openT = clamp((it.openT || 0) + (it.near ? 0.06 : -0.04), 0, 1);
+  if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near ? 0.06 : -0.04), 0, 1);
   if (near > 0 && !it.chimed) { it.chimed = true; if (SFX.secret) SFX.secret(); }
   if (near <= 0) { it.chimed = false; drawRubble(x, y, 1); return; }
   ctx.save(); ctx.lineJoin = 'round';
@@ -1564,21 +1779,96 @@ function drawDoor(it, t, s) {
   if (it.secret) return drawSecretDoor(it, t, s);
   if (it.needBoss && !(s.boss && s.boss.dead)) return;           // the exit appears once the boss is scrap
   const x = it.x, y = it.y, open = clamp((it.openT || 0), 0, 1);
-  it.openT = (it.openT || 0) + (it.near ? 0.06 : -0.04); it.openT = clamp(it.openT, 0, 1);
+  if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near ? 0.06 : -0.04), 0, 1);
+  const z = doorZone(it), T = z && THEMES[z.theme], town = TOWN_DOORS[it.id];
   ctx.fillStyle = '#2b2632'; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.fillRect(x - 56, y - 150, 112, 150); ctx.strokeRect(x - 56, y - 150, 112, 150);
-  ctx.fillStyle = '#0c0812'; ctx.fillRect(x - 42, y - 132, 84, 132);
-  const g = ctx.createLinearGradient(0, y - 132, 0, y); g.addColorStop(0, 'rgba(73,240,255,.0)'); g.addColorStop(1, 'rgba(73,240,255,.5)'); ctx.fillStyle = g; ctx.fillRect(x - 42, y - 132, 84, 132);
-  // sliding halves
+  if (T) {   // a chapter's door looks into its place: its sky and its far hills
+    const g = ctx.createLinearGradient(0, y - 132, 0, y); g.addColorStop(0, T.sky[0]); g.addColorStop(1, T.sky[2]); ctx.fillStyle = g; ctx.fillRect(x - 42, y - 132, 84, 132);
+    ctx.fillStyle = T.far; ctx.beginPath(); ctx.moveTo(x - 42, y); for (let k = 0; k <= 6; k++) ctx.lineTo(x - 42 + k * 14, y - 52 - ((k * 37 + it.x) % 23)); ctx.lineTo(x + 42, y); ctx.fill();
+    ctx.fillStyle = T.mid; ctx.beginPath(); ctx.moveTo(x - 42, y); for (let k = 0; k <= 4; k++) ctx.lineTo(x - 42 + k * 21, y - 22 - ((k * 53 + it.x) % 14)); ctx.lineTo(x + 42, y); ctx.fill();
+  } else {
+    ctx.fillStyle = '#0c0812'; ctx.fillRect(x - 42, y - 132, 84, 132);
+    const g = ctx.createLinearGradient(0, y - 132, 0, y); g.addColorStop(0, 'rgba(73,240,255,.0)'); g.addColorStop(1, 'rgba(73,240,255,.5)'); ctx.fillStyle = g; ctx.fillRect(x - 42, y - 132, 84, 132);
+  }
+  // sliding halves (in the place's colours, or the town door's own)
   const sl = open * 40;
-  ctx.fillStyle = '#6a6478'; ctx.fillRect(x - 42 - sl, y - 132, 42, 132); ctx.fillRect(x + sl, y - 132, 42, 132);
+  ctx.fillStyle = it.locked ? '#6a6478' : T ? T.mid : town ? town[1] : '#6a6478'; ctx.fillRect(x - 42 - sl, y - 132, 42, 132); ctx.fillRect(x + sl, y - 132, 42, 132);
   ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.strokeRect(x - 42 - sl, y - 132, 42, 132); ctx.strokeRect(x + sl, y - 132, 42, 132);
-  ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 36 - sl, y - 70, 30, 6); ctx.fillRect(x + 6 + sl, y - 70, 30, 6);
+  ctx.fillStyle = T ? T.edge2 || '#ffd23f' : '#ffd23f'; ctx.fillRect(x - 36 - sl, y - 70, 30, 6); ctx.fillRect(x + 6 + sl, y - 70, 30, 6);
+  if (T || town) { ctx.strokeStyle = T ? T.edge : town[1]; ctx.lineWidth = 4; ctx.strokeRect(x - 50, y - 144, 100, 144); }
+  if (it.id === 'jukebox') drawJukeboxArt(x + 104, y, t);
   // EXIT sign
   if (it.id) { ctx.textAlign = 'center'; drawHubDoorSign(it, t); }
+  // the door's emblem, on a medallion under its sign
+  const em = T ? DOOR_EMBLEM[z.theme] : town && town[0];
+  if (em) { ctx.fillStyle = '#fff4e2'; ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(x, y - 140, 15, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.font = '17px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(em, x, y - 139); ctx.textBaseline = 'alphabetic'; }
   else { ctx.fillStyle = '#0c0812'; ctx.fillRect(x - 40, y - 190, 80, 32); ctx.strokeRect(x - 40, y - 190, 80, 32);
   ctx.font = '400 24px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = Math.sin(t * 4) > -0.9 ? '#2ee6a6' : '#145a40'; ctx.fillText('EXIT', x, y - 165); }
   if (it.near && G.mode === 'play') { ctx.font = '400 20px "Lilita One", sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = INK; const tip = it.locked ? 'locked' : IN.touchMode ? 'push ▲ to go in' : 'W to go in'; ctx.strokeText(tip, x, y - 206 - Math.abs(Math.sin(t * 5)) * 6); ctx.fillStyle = '#fff'; ctx.fillText(tip, x, y - 206 - Math.abs(Math.sin(t * 5)) * 6); }
   ctx.textAlign = 'left';
+}
+/* ---------------- the hub's doors, each its own ----------------
+   A chapter's door looks into its place, wears its colours and emblem, and has a pip for each of its levels (gold once
+   done, the boss a skull); the town's doors have a colour and an emblem of their own. Standing at a door shows a card
+   over the top of the lighting: what a town door is for, or a chapter's levels with a tick for each one done. */
+const DOOR_EMBLEM = { meadow: '🌻', yard: '🔩', factory: '🏭', lab: '🧪', autumn: '🍁', winter: '❄️', harbor: '⚓', sky: '☁️', mine: '⛏️', forest: '🍄', castle: '🏰', magma: '🌋',
+  temple: '🔱', blossom: '🌸', abyss: '🐙', manor: '🕯️', carnival: '🎪', desert: '🌵', cave: '💎', city: '🌃', nightdesert: '🌙' };
+const TOWN_DOORS = {   // emblem, colour, what it is for
+  shop: ['🛒', '#e07a35', 'Penny’s Parts: upgrades, guns, pants and the wardrobe.'],
+  locker: ['🎒', '#8a5a32', 'Choose which guns you carry into a level.'],
+  museum: ['🏺', '#2f7a5a', 'Every relic you have found, and the gifts they earn you.'],
+  rush: ['💀', '#c8302a', 'Every boss you have beaten, back to back, against the clock.'],
+  daily: ['📅', '#49a6ff', 'A new climb every day. How fast can you do it?'],
+  editor: ['🔧', '#c98a1c', 'Build levels of your own, and play them.'],
+  race: ['🏁', '#3a314a', 'Two players on one screen: race each other to the top.'],
+  theater: ['🎬', '#7a3ac8', 'Watch the story so far again.'],
+  jukebox: ['🎵', '#ff5fa2', 'Every song in three versions, and what the town plays and looks like.'],
+  down: ['⬇', '#6a6478', 'The express lift, straight back down to the street.'],
+};
+const doorZone = it => it.id && ZONES.find(z => z.door === it.id);
+function cardLines(text, w) {   // word-wrap text to w px in the current font
+  const out = []; let line = '';
+  for (const word of text.split(' ')) { const tryL = line ? line + ' ' + word : word; if (ctx.measureText(tryL).width > w && line) { out.push(line); line = word; } else line = tryL; }
+  if (line) out.push(line); return out;
+}
+function drawDoorCard(it, t) {
+  const z = doorZone(it), town = TOWN_DOORS[it.id]; if (!z && !town) return;
+  const W0 = 290, rows = [];   // [text, font, colour]
+  if (z) {
+    rows.push([z.name, '400 21px "Lilita One", sans-serif', INK]);
+    ctx.font = '600 13px Fredoka, sans-serif'; for (const l of cardLines(z.sub, W0)) rows.push([l, '600 13px Fredoka, sans-serif', '#5a3a6a']);
+    if (it.locked) rows.push(['🔒 ' + it.sub, '700 13px Fredoka, sans-serif', '#9a4a22']);
+    else z.levels.forEach((lv, i) => rows.push([`${lvDone(lv) ? '✓' : lv.boss ? '💀' : '·'}  ${lv.boss ? 'Boss: ' : (i + 1) + '. '}${lv.name}${' ' + ((MEDALS.find(m => m[0] === SAVE.medals[lv.id]) || [])[2] || '')}`, '600 14px Fredoka, sans-serif', lvDone(lv) ? '#0b7a55' : INK]));
+  } else { ctx.font = '600 14px Fredoka, sans-serif'; for (const l of cardLines(town[2], W0)) rows.push([l, '600 14px Fredoka, sans-serif', INK]); }
+  // above the door if it fits on screen, otherwise beside it (kept on screen either way)
+  const lh = r => r[1].includes('21px') ? 25 : 18, h = rows.reduce((a, r) => a + lh(r), 0) + 18, top = view.y0 + 12 / cam.z;
+  let x0 = it.x - W0 / 2 - 12, y0 = it.y - 236 - h;
+  if (y0 < top) { x0 = it.x + 70; y0 = clamp(it.y - 150 - h / 2, top, view.y1 - h - 12 / cam.z); if (x0 + W0 + 24 > view.x1) x0 = it.x - 70 - W0 - 24; }
+  ctx.save(); ctx.globalAlpha = 0.96;
+  ctx.fillStyle = '#fff4e2'; ctx.strokeStyle = INK; ctx.lineWidth = 4; roundRect(ctx, x0, y0, W0 + 24, h, 12); ctx.fill(); ctx.stroke();
+  ctx.textAlign = 'left'; let yy = y0 + 9;
+  for (const r of rows) { yy += lh(r); ctx.font = r[1]; ctx.fillStyle = r[2]; ctx.fillText(r[0], x0 + 12, yy - 5); }
+  ctx.restore();
+}
+// the jukebox beside its door: a wooden arch with bubble tubes cycling through the colours, a chrome grille, and notes
+// drifting up out of it in time with the song
+function drawJukeboxArt(x, y, t) {
+  ctx.save(); ctx.translate(x, y); ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+  const arch = (w, h) => { ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(-w, -h + w); ctx.arc(0, -h + w, w, Math.PI, 0); ctx.lineTo(w, 0); ctx.closePath(); };
+  ctx.fillStyle = '#8a3a2a'; arch(38, 118); ctx.fill(); ctx.stroke();
+  const hue = (t * 60) % 360; ctx.lineWidth = 7;
+  for (const [w, h, k] of [[30, 110, 0], [22, 102, 120]]) { ctx.strokeStyle = `hsl(${(hue + k) % 360},90%,62%)`; arch(w, h); ctx.stroke(); }
+  ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.fillStyle = '#ffe9b0'; arch(16, 94); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#c9c3cf'; ctx.fillRect(-26, -46, 52, 34); ctx.strokeRect(-26, -46, 52, 34);
+  ctx.strokeStyle = '#6a6478'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = -20; k <= 20; k += 6) { ctx.moveTo(k, -42); ctx.lineTo(k, -16); } ctx.stroke();
+  ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, -66, 7, 0, TAU); ctx.fill(); ctx.stroke();
+  if (MUS.song && AU.on && PR().mvol > 0) {
+    ctx.fillStyle = INK; ctx.font = '400 22px "Lilita One", sans-serif'; ctx.textAlign = 'center';
+    for (let k = 0; k < 3; k++) { const u = (t * 0.45 + k / 3) % 1; ctx.globalAlpha = Math.sin(u * Math.PI); ctx.fillText(k % 2 ? '♪' : '♫', Math.sin(u * 6 + k) * 18 + (k - 1) * 10, -130 - u * 80); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
 }
 function drawItem(it, t) {
   const bob = Math.sin(t * 3 + it.ph) * 4;

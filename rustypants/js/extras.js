@@ -444,3 +444,73 @@ function drawNutsy(s, t) {
   // a little "2P" tag
   ctx.save(); ctx.font = '400 13px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('2P', P.x, P.y - 52); ctx.fillStyle = '#ff9a3c'; ctx.fillText('2P', P.x, P.y - 52); ctx.restore();
 }
+
+/* ---------------- the jukebox (a door on Main Street) ----------------
+   Every song in every version, by place. Clicking a version plays it straight away (JUKE.preview, over everything);
+   the panel on top says what is playing and sets what the town plays (SAVE.juke, js/music.js): its own song, one song
+   (📌), or a shuffle of a playlist (♪), and whether the town dresses up as the song's place. Leaving puts the town's
+   music back, and rebuilds the town if its look has changed. */
+const JK = { sel: null };
+function jukeSongs() {   // the places in the order you meet them, Rusty Town first and the boss fight last
+  const seen = new Set(['town']); for (const lv of LEVELS) if (SONGS[lv.theme]) seen.add(lv.theme);
+  return [...seen, 'boss'].map(b => ({ base: b, keys: Object.keys(VERSIONS).map(v => b + v).filter(k => SONGS[k]) }));
+}
+function openJukebox() {
+  G.mode = 'menu'; show('juke'); JK.sel = JUKE.preview || MUS.song || hubSong(); drawJukebox();
+}
+function jukePlay(k) { auInit(); JUKE.preview = k; JK.sel = k; music(); drawJukebox(`.jkchip[data-k="${k}"]`); }
+function drawJukebox(focus) {
+  const J = SAVE.juke, sel = SONGS[JK.sel] ? JK.sel : 'town', inList = J.list.includes(sel), now = $('#jkNow');
+  const off = !AU.on || !(PR().mvol > 0);
+  now.innerHTML = `<div class="jkplay"><small>${JUKE.preview ? '▶ now playing' : 'picked'}</small><b>${songTitle(sel)}</b><em>${songVersion(sel)} · ${SONGS[sel].bpm} bpm</em>${off ? '<p class="jkoff">The music is off: turn it up in ⚙ Settings to hear it.</p>' : ''}</div>`;
+  const acts = document.createElement('div'); acts.className = 'jkacts';
+  const btn = (label, cls, fn, id) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = label; if (id) b.id = id; b.onclick = () => { SFX.click(); fn(); saveGame(); drawJukebox('#' + b.id); }; acts.appendChild(b); return b; };
+  btn(J.mode === 'one' && J.song === sel ? '📌 Playing in town' : '📌 Play this in town', 'mint', () => { J.mode = 'one'; J.song = sel; }, 'jkPin');
+  btn(inList ? '− Take off playlist' : '＋ Add to playlist', '', () => { J.list = inList ? J.list.filter(k => k !== sel) : [...J.list, sel]; if (!J.list.length && J.mode === 'list') J.mode = 'town'; }, 'jkList1');
+  now.appendChild(acts);
+  // what the town plays, and its look
+  const row = document.createElement('div'); row.className = 'jkmode';
+  row.innerHTML = '<b>Rusty Town plays</b>';
+  const segs = document.createElement('div'); segs.className = 'segs'; segs.setAttribute('role', 'group'); segs.setAttribute('aria-label', 'What Rusty Town plays');
+  for (const [m, label] of [['town', 'Its own song'], ['one', `📌 ${songTitle(J.song)}${J.song.includes('~') ? ' (' + songVersion(J.song) + ')' : ''}`], ['list', `🔀 Playlist (${J.list.length})`]]) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.m = m; b.className = J.mode === m ? 'on' : '';
+    b.disabled = m === 'list' && !J.list.length;
+    b.onclick = () => { SFX.click(); J.mode = m; JUKE.cur = null; saveGame(); drawJukebox(`.jkmode [data-m="${m}"]`); };
+    segs.appendChild(b);
+  }
+  row.appendChild(segs);
+  now.appendChild(row);
+  // what the town looks like: itself, the song's place, or whichever chapter door you last walked past
+  const row2 = document.createElement('div'); row2.className = 'jkmode'; row2.innerHTML = '<b>🎨 Town look</b>';
+  const segs2 = document.createElement('div'); segs2.className = 'segs'; segs2.setAttribute('role', 'group'); segs2.setAttribute('aria-label', 'What Rusty Town looks like');
+  for (const [m, label] of [['town', 'Rusty Town'], ['song', 'The song’s place'], ['doors', '🚪 Follows the doors']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.look = m; b.className = J.look === m ? 'on' : '';
+    b.onclick = () => { SFX.click(); J.look = m; saveGame(); drawJukebox(`.jkmode [data-look="${m}"]`); };
+    segs2.appendChild(b);
+  }
+  row2.appendChild(segs2);
+  if (J.look === 'doors') row2.insertAdjacentHTML('beforeend', '<small class="jkhint">Walk past a chapter’s door and the town turns into that place (with its song, if the town plays its own). Jump over the door to keep things as they are.</small>');
+  now.appendChild(row2);
+  // every song: a card per place, a chip per version
+  const box = $('#jkList'); box.textContent = '';
+  for (const { base, keys } of jukeSongs()) {
+    const T = THEMES[base === 'town' ? 'meadow' : base] || THEMES.castle, c = document.createElement('div'); c.className = 'jkcard';
+    c.style.setProperty('--a', T.sky[1]); c.style.setProperty('--b', T.sky[3] || T.sky[2]);
+    c.innerHTML = `<b>${songTitle(base)}</b>`;
+    const chips = document.createElement('div'); chips.className = 'jkchips';
+    for (const k of keys) {
+      const b = document.createElement('button'); b.className = 'jkchip' + (JUKE.preview === k ? ' on' : '') + (k === sel ? ' sel' : ''); b.dataset.k = k;
+      b.innerHTML = `${JUKE.preview === k ? '♫' : '▶'} ${songVersion(k)}${J.mode === 'one' && J.song === k ? ' 📌' : ''}${J.list.includes(k) ? ' ♪' : ''}`;
+      b.setAttribute('aria-label', `Play ${songTitle(k)}, ${songVersion(k)}${J.list.includes(k) ? ', on your playlist' : ''}`);
+      b.onclick = () => jukePlay(k);
+      chips.appendChild(b);
+    }
+    c.appendChild(chips); box.appendChild(c);
+  }
+  if (focus) { const f = $('#juke').querySelector(focus); if (f) f.focus({ preventScroll: true }); }
+}
+$('#btnJukeBack').onclick = () => {
+  SFX.click(); JUKE.preview = null; JUKE.cur = null;
+  if (G.level && G.level.hub && hubTheme() !== G.level.theme) startHub('jukebox');   // a new look: rebuild the town around you
+  else backToHub();
+};

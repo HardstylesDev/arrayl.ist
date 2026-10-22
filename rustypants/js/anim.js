@@ -235,7 +235,7 @@ function capeUpdate(s, t) {
 function drawCape(s, t) {
   const kind = SAVE.look.cape; if (!kind || kind === 'none' || !ANIM.cur) { CAPE.pts = null; return false; }
   capeUpdate(s, t);
-  drawCapeStrip(ctx, kind, CAPE.pts.map(q => [q.x, q.y]), 12 * VIS, 21 * VIS);
+  drawCapeStrip(ctx, kind, CAPE.pts.map(q => [q.x, q.y]), 12 * VIS, 21 * VIS, SAVE.look);
   return true;
 }
 

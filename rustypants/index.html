@@ -33,6 +33,7 @@
 <div id="gunbar" aria-hidden="true"></div>
 <div id="bossbar" aria-hidden="true"><b id="bossName"></b><small id="bossTitle"></small><i><span id="bossFill"></span></i></div>
 <div id="speedo" aria-hidden="true"><i></i><b class="mono"></b></div>
+<div id="style" aria-hidden="true"></div>
 <div id="hint" role="status"></div>
 <div id="sr" class="sr-only" aria-live="polite"></div>
 <div id="fps" class="mono" hidden></div>
@@ -84,6 +85,11 @@
   <div class="mscroll"><div class="thgrid" id="thList"></div></div>
 </section>
 
+<section class="screen" id="juke" aria-labelledby="jkTitle">
+  <div class="mhead"><button class="round" id="btnJukeBack" aria-label="Back">⬅</button><h2 id="jkTitle">Jukebox</h2></div>
+  <div class="mscroll"><div class="jkwrap"><div class="jknow" id="jkNow"></div><div class="jkgrid" id="jkList"></div></div></div>
+</section>
+
 <section class="screen" id="shop" aria-labelledby="shopTitle">
   <div class="mhead"><button class="round" id="btnShopBack" aria-label="Back">⬅</button><h2 id="shopTitle">Scrapyard Shop</h2><div class="pill gears wallet" aria-label="Gears"></div></div>
   <div class="mscroll">
@@ -94,7 +100,7 @@
       <div class="sgrid" id="shopGuns"></div>
       <h3 class="shoph">Pants <small>find hidden blueprints in the levels to unlock new trousers</small></h3>
       <div class="sgrid" id="shopPants"></div>
-      <h3 class="shoph">Wardrobe <small>hair, hats and colours. Colours are free; styles cost gears.</small></h3>
+      <h3 class="shoph">Wardrobe <small>click anything to try it on. Colours are free; styles cost gears.</small></h3>
       <div class="wardrobe" id="shopLook"></div>
       <p class="shopnote">Gears come from the levels: grab the golden ones, and scrapped enemies drop a few more.</p>
     </div>
@@ -128,9 +134,9 @@
 
 <section class="screen" id="pause"><div class="modal card">
   <h2>Paused</h2>
-  <div class="row"><button class="btn mint" id="btnResume">Resume</button><button class="btn" id="btnRestart">Restart level</button><button class="btn" id="btnPhoto">📷 Photo</button></div>
+  <div class="row"><button class="btn mint" id="btnResume">Resume</button><button class="btn" id="btnCheckpoint">↩ Checkpoint</button><button class="btn" id="btnRestart">Restart level</button><button class="btn" id="btnPhoto">📷 Photo</button></div>
   <div class="row"><button class="round sndbtn" aria-label="Toggle sound">🔊</button><button class="btn" id="btnSettings2">⚙ Settings</button><button class="btn" id="btnAchv2">🏆 Stats</button><button class="btn" id="btnQuit">Hub</button><a class="btn" href="../" style="text-decoration:none">arrayl.ist</a></div>
-  <p class="keyhelp"><kbd>A</kbd><kbd>D</kbd> run · <kbd>Space</kbd> jump (hold for higher) · <kbd>S</kbd> slide / duck · <kbd>W</kbd> doors · <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> aim (two at once for diagonals) · <kbd>J</kbd> shoot · or aim with the mouse and click · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> or <kbd>Q</kbd> guns · <kbd>R</kbd> back to the checkpoint · menus: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + <kbd>Enter</kbd>, <kbd>Esc</kbd> back</p>
+  <p class="keyhelp"><kbd>A</kbd><kbd>D</kbd> run · <kbd>Space</kbd> jump (hold for higher) · <kbd>S</kbd> slide / duck · <kbd>W</kbd> doors · <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> aim (two at once for diagonals) · <kbd>J</kbd> shoot · or aim with the mouse and click · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> or <kbd>Q</kbd> guns · <kbd>R</kbd> back to the checkpoint · <kbd>F</kbd> fullscreen · menus: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + <kbd>Enter</kbd>, <kbd>Esc</kbd> back</p>
 </div></section>
 
 <section class="screen" id="dead"><div class="modal card">
@@ -147,14 +153,25 @@
   <div class="row"><button class="btn" id="btnEndMap">Hub</button><button class="btn" id="btnRetry">Retry</button><button class="btn copper" id="btnEndShop">⚙ Shop</button><button class="btn mint" id="btnNext">Next ▶</button></div>
 </div></section>
 
+<!-- the touch layout editor: the controls sit on top of it and are dragged about; this is the little panel -->
+<section class="screen" id="tedit" aria-labelledby="teTitle"><div class="tebar card">
+  <h2 id="teTitle">Touch layout</h2>
+  <p>Drag a control to move it. Tap one to pick it, then set its size.</p>
+  <label class="setrow"><span id="teWhich">Size</span><input type="range" id="teSize" min="60" max="160" step="5"><output id="teSizeOut">100%</output></label>
+  <label class="setrow"><span>Solid<small>How see-through all the controls are</small></span><input type="range" id="teAlpha" min="30" max="100" step="5"><output id="teAlphaOut">100%</output></label>
+  <div class="row"><button class="btn" id="tePanel" aria-label="Move this panel to the other edge" title="Move this panel">⇵</button><button class="btn" id="teReset">Reset all</button><button class="btn mint" id="teDone">Done</button></div>
+</div></section>
+
 <section class="screen" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="modal card settings">
   <h2 id="setTitle">Settings</h2>
   <label class="setrow"><span>🔊 Volume</span><input type="range" id="setVol" min="0" max="100" step="5"><output id="setVolOut">80%</output></label>
   <label class="setrow"><span>🎵 Music<small>A song for every place, and the sounds of each one. All the way down is off.</small></span><input type="range" id="setMus" min="0" max="100" step="5"><output id="setMusOut">70%</output></label>
   <div class="setrow"><span>🎨 Graphics</span>
     <div class="segs" data-seg="quality" role="group" aria-label="Graphics quality"><button type="button" data-v="high">High</button><button type="button" data-v="medium">Medium</button><button type="button" data-v="low">Low</button></div></div>
+  <div class="setrow" id="fullRow"><span>🖥 Fullscreen<small>Or press F, any time</small></span><button type="button" class="btn small" id="btnFull">Go fullscreen</button></div>
   <div class="setrow"><span>📱 Touch controls</span>
     <div class="segs" data-seg="touch" role="group" aria-label="Touch controls"><button type="button" data-v="auto">Auto</button><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+  <div class="setrow"><span>✋ Touch layout<small>Move and resize the on-screen controls to suit your hands and your phone</small></span><button type="button" class="btn small" id="btnTouchEdit">Edit layout</button></div>
   <label class="setrow"><span>🎯 Aim assist<small>Touch and gamepad: the fire button aims at the nearest enemy</small></span><input type="checkbox" data-pref="assist"></label>
   <label class="setrow"><span>🫨 Screen shake</span><input type="checkbox" data-pref="shake"></label>
   <label class="setrow"><span>🍃 Reduced motion<small>Fewer particles, no shake, no speed zoom</small></span><input type="checkbox" data-pref="motion" data-val="reduced" data-off="full"></label>
@@ -166,6 +183,11 @@
   <label class="setrow"><span>🐿 Co-op: Nutsy joins in<small>Player two: a second controller (or the arrow keys, / to jump). Nutsy glides and cannot be hurt.</small></span><input type="checkbox" data-pref="coop"></label>
   <label class="setrow"><span>👻 Ghost of your best run<small>Race a see-through copy of your fastest time</small></span><input type="checkbox" data-pref="ghost"></label>
   <label class="setrow"><span>🎨 Colourblind-safe switches<small>Clearer colours, and a symbol on every switch</small></span><input type="checkbox" data-pref="cb"></label>
+  <div class="setrow stack"><span>💾 Save backup<small>Your progress lives only in this browser. Keep a copy somewhere safe: a code to paste, or a file.</small></span>
+    <span class="cheatin"><button type="button" class="btn small" id="btnSaveCopy">Copy code</button><button type="button" class="btn small" id="btnSaveFile">Download</button></span></div>
+  <div class="setrow stack"><span>📥 Load a backup<small>Paste a save code or pick a save file. It replaces the progress in this browser.</small></span>
+    <span class="cheatin"><input type="text" id="saveCode" autocomplete="off" spellcheck="false" aria-label="Save code" placeholder="paste code"><button type="button" class="btn small" id="btnSaveLoad">Load</button><button type="button" class="btn small" id="btnSavePick">File…</button><input type="file" id="saveFile" accept=".txt,text/plain" hidden></span></div>
+  <p class="cheatmsg" id="saveMsg" role="status"></p>
   <div class="setrow ctlrow"><span>⌨ Controls<small>Click an action, then press a key (or a controller button)</small></span></div>
   <div id="ctlList"></div>
   <div class="setrow cheatrow"><span>🕹 Cheats<small>Know a code? Type it in.</small></span>

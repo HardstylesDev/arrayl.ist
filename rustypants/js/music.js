@@ -202,10 +202,36 @@ const SONGS = {
   // a horn on the tune and a cello sawing away under it, a kick like a door slamming and a tom roll into every bar
   boss:    { bpm: 96,  key: 50, scale: HMIN, prog: [0, 0, 5, 4], sparse: true, arp: ['piano', '0.......0..0....'], bass: 'R.......R..R...R', lead: 'horn', counter: 'cello', pad: 0.03, drums: { kick: 'x.......x..x....', snare: '............x...', tom: '.............xxx' } },
 };
+/* ---------------- versions ----------------
+   Every place's song comes in three versions (the boss keeps just its own, which already changes as the fight goes):
+   - the original;
+   - '~r' Remix: the same tune with a few notes bent, a whole step up and a little quicker, the lead and the
+     counter-melody swapped, the arpeggio pushed off the beat, and swing where there was none (none where there was);
+   - '~n' Night: the same tune, slower and softer: an electric piano (or a celesta) on the melody, a harp under it,
+     the drums down to brushes and a shaker, a fuller string pad, no bells.
+   A chapter's levels take turns between the original and the remix; Night is for the jukebox and the hub. */
+const VERSIONS = { '': 'Original', '~r': 'Remix', '~n': 'Night' };
+{
+  const rot = (p, k) => p.slice(-k) + p.slice(0, -k);
+  for (const k of Object.keys(SONGS)) {
+    if (k === 'boss') continue;
+    const S = SONGS[k], quiet = !Object.keys(S.drums).length;
+    SONGS[k + '~r'] = Object.assign({}, S, { tune: k, vary: 0.3, key: S.key + 2, bpm: Math.round(S.bpm * 1.08), lead: S.counter || S.lead, counter: S.counter ? S.lead : S.counter,
+      swing: S.swing ? 0 : 0.12, arp: S.arp && [S.arp[0], rot(S.arp[1], 2), ...S.arp.slice(2)] });
+    SONGS[k + '~n'] = Object.assign({}, S, { tune: k, vary: 0.1, bpm: Math.round(S.bpm * 0.8), lead: S.lead === 'epiano' ? 'celesta' : 'epiano', bells: null, pad: (S.pad || 0.02) * 1.5,
+      arp: S.arp && [S.arp[0] === 'harp' ? 'celesta' : 'harp', ...S.arp.slice(1)], drums: quiet ? {} : { brush: '....x.......x...', shaker: S.drums.shaker || '..x...x...x...x.' } });
+  }
+}
+// a song's name in the jukebox: the place it belongs to, and the version
+const songBase = k => k.split('~')[0];
+const songTitle = k => { const b = songBase(k); return b === 'town' ? 'Rusty Town' : b === 'boss' ? 'Boss Fight' : (THEMES[b] && THEMES[b].name) || b; };
+const songVersion = k => VERSIONS[k.slice(songBase(k).length)] || 'Original';
 // compose the melody: two 4-bar phrases (A and B), stepping through the scale around the chord tones, landing on the
 // chord on strong beats and coming home to the root at the end of B. Seeded from the song's name, so it never changes.
+// A version keeps its song's tune (S.tune) and bends a share of the off-beat notes a step up or down (S.vary).
 function compose(name, S) {
-  let seed = 0; for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
+  const tune = S.tune || name;
+  let seed = 0; for (const ch of tune) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
   const r = RustyPants.mulberry(seed), rhythms = S.sparse ? [[0, 8], [0, 12], [0, 6, 8], [0]] : [[0, 4, 8, 12], [0, 6, 8, 12, 14], [0, 3, 4, 8, 10, 12], [0, 8, 12], [0, 2, 4, 6, 8, 12]];
   const phrase = bars => {
     const notes = []; let deg = 4;
@@ -222,16 +248,50 @@ function compose(name, S) {
     return notes;
   };
   const A = phrase(4), B = phrase(4); B[B.length - 1].deg = 7;
+  if (S.vary) {
+    let s2 = 7; for (const ch of name) s2 = (s2 * 31 + ch.charCodeAt(0)) | 0;
+    const r2 = RustyPants.mulberry(s2);
+    for (const n of [...A, ...B.slice(0, -1)]) if (n.st % 8 && r2() < S.vary) n.deg = clamp(n.deg + (r2() < 0.5 ? 1 : -1), 0, 11);
+  }
   return { A, B };
 }
 const degMidi = (S, deg, oct) => S.key + 12 * (oct || 0) + S.scale[((deg % 7) + 7) % 7] + 12 * Math.floor(deg / 7);
 
+/* ---------------- the jukebox ----------------
+   SAVE.juke: what Rusty Town plays. mode 'town' (its own song), 'one' (song), or 'list' (a shuffle of list, a new song
+   every JUKE_BARS bars); look: what the town looks like: 'town' (itself), 'song' (the song's place, see startHub) or
+   'doors' (the place of the last chapter door you walked past, doorTheme: hubWalk in js/main.js). JUKE.preview: a song playing in the
+   jukebox screen right now (over everything else); JUKE.cur: the song the shuffle is on. While the jukebox has a song
+   on, the whole band plays (in town it is usually just a few of them). */
+const JUKE = { preview: null, cur: null, from: 0 }, JUKE_BARS = 32;
+function jukePick() {   // the next song in the shuffle (never the same one twice running)
+  const L = SAVE.juke.list.filter(k => SONGS[k]); if (!L.length) return 'town';
+  const pool = L.length > 1 ? L.filter(k => k !== JUKE.cur) : L; return pool[(Math.random() * pool.length) | 0];
+}
+function hubSong() {
+  const J = SAVE.juke;
+  if (J.mode === 'one' && SONGS[J.song]) return J.song;
+  if (J.mode === 'list' && J.list.length) { if (!JUKE.cur || !SONGS[JUKE.cur]) JUKE.cur = jukePick(); return JUKE.cur; }
+  // the town's own song: dressed as another place (walking past its door), it plays that place's song
+  if (J.look === 'doors' && G.level && G.level.hub && G.level.theme !== 'meadow' && SONGS[G.level.theme]) return G.level.theme;
+  return 'town';
+}
+// the place the town dresses up as
+function hubTheme() {
+  const J = SAVE.juke; if (J.look === 'doors') return THEMES[J.doorTheme] ? J.doorTheme : 'meadow';
+  const b = songBase(hubSong()); return J.look === 'song' && THEMES[b] ? b : 'meadow';
+}
+
 /* ---------------- the sequencer ---------------- */
 function musicSong() {
+  if (JUKE.preview && SONGS[JUKE.preview]) return JUKE.preview;
   if (G.mode === 'story' && STORY.def) return STORY.def.theme === 'meadow' ? 'town' : STORY.def.theme;
-  const lv = G.level; if (!lv || lv.hub || G.mode === 'menu' && !G.sim) return 'town';
+  const lv = G.level; if (!lv || G.mode === 'menu' && !G.sim) return 'town';
+  if (lv.hub) return hubSong();
   if (lv.boss) return 'boss';
-  return SONGS[lv.theme] ? lv.theme : 'town';
+  // a chapter's even-numbered levels play the remix
+  const n = +(/(\d+)$/.exec(lv.id || '') || [])[1];
+  return SONGS[lv.theme] ? lv.theme + (n && n % 2 === 0 && SONGS[lv.theme + '~r'] ? '~r' : '') : 'town';
 }
 function music() {
   if (!AU.ctx) return;
@@ -260,7 +320,10 @@ function musTick() {
     if (MUS.song === null) { MUS.song = want; MUS.S = SONGS[want]; warmSong(MUS.S); MUS.mel = compose(want, MUS.S); MUS.step = 0; MUS.bus.gain.setTargetAtTime(0.9, now, 0.4); }
     else if (!MUS.fading) { MUS.fading = true; MUS.bus.gain.setTargetAtTime(0, now, 0.25); warmSong(SONGS[want]); setTimeout(() => { MUS.song = want; MUS.S = SONGS[want]; MUS.mel = compose(want, MUS.S); MUS.step = 0; MUS.next = AU.ctx.currentTime + 0.1; MUS.bus.gain.setTargetAtTime(0.9, AU.ctx.currentTime, 0.5); MUS.fading = false; }, 700); }
   }
-  ambience(G.mode === 'play' || G.mode === 'menu' && G.sim ? (G.level && G.level.theme) : null);
+  ambience(JUKE.preview ? null : G.mode === 'play' || G.mode === 'menu' && G.sim ? (G.level && G.level.theme) : null);
+  // the shuffle: after a while in town, on to the next song
+  if (G.level && G.level.hub && SAVE.juke.mode === 'list' && !JUKE.preview && MUS.song === JUKE.cur && MUS.step >= JUKE_BARS * 16) JUKE.cur = jukePick();
+  MUS.full = !!(JUKE.preview || (G.level && G.level.hub && MUS.song !== 'town'));
   layWatch(now);
   if (MUS.fading || !MUS.S) return;
   while (MUS.next < now + 0.2) {
@@ -272,7 +335,7 @@ function musTick() {
   }
 }
 function musStep(S, i, t0, spb) {
-  const st = i % 16, bar = i >> 4, busy = MUS.busy, deg = S.prog[bar % S.prog.length];
+  const st = i % 16, bar = i >> 4, busy = MUS.busy || MUS.full, deg = S.prog[bar % S.prog.length];
   const t = t0 + (st % 2 ? (S.swing || 0) * spb : 0);
   const chord = [deg, deg + 2, deg + 4, deg + 6].map(d => degMidi(S, d));
   // the bed: a string pad on every bar

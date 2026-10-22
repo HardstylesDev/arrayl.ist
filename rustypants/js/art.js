@@ -1,13 +1,17 @@
 /* rusty.pants: art: the canvas, theme palettes, generated textures, parallax backdrops and every sprite (all procedural).
    Every js/ file is a plain script sharing one top-level scope; index.html loads them in order. */
 "use strict";
-const cvs = $('#game'), ctx = cvs.getContext('2d');
+const cvs = $('#game'), CTX0 = cvs.getContext('2d');
+// everything draws on ctx; drawInto points it at a cache canvas for a moment, so the same art code can fill a cache
+let ctx = CTX0;
+function drawInto(g, fn) { const was = ctx; ctx = g; try { fn(); } finally { ctx = was; } }
 let W = 0, H = 0, DPR = 1;
 function resize() {
   const q = PR().quality;
   DPR = Math.min(window.devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1);
   W = window.innerWidth; H = window.innerHeight;
   cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
+  dropCaches();
 }
 const INK = '#1c1226';
 const TAU = Math.PI * 2;
@@ -293,12 +297,54 @@ function pattern(kind) {
 
 /* ---------------- parallax backdrops ---------------- */
 // draw a layer: tiles of width tw (layer px) seeded by tile number; painter(g, x, base, r, k) draws one tile
+/* Each layer is painted into a picture of its own a little bigger than the screen, and that picture is slid and scaled
+   with the camera every frame. It is only repainted every few frames (the far things move slowly; the farthest layers
+   least often, and the layers take turns), or straight away once the view has slid off it or zoomed too far. Painting
+   every layer every frame was a large share of the GPU's work. The sky is cached the same way (cachedSky). */
+// (a set of pictures per place, two kept: the town changing from one place to another draws both for a moment)
+const BGC = { th: {}, cur: null, i: 0, frame: 0, warm: null }, BG_PAD = 160;
+function backdropStart(th) {
+  BGC.i = 0; BGC.frame++;
+  if (!BGC.th[th]) { const keys = Object.keys(BGC.th); if (keys.length >= 2) delete BGC.th[keys.find(k => BGC.th[k] !== BGC.cur) || keys[0]]; BGC.th[th] = { list: [], sky: null }; }
+  BGC.cur = BGC.th[th];
+}
+function bgCanvas(c, w, h) {
+  const cw = Math.round(w * DPR), ch = Math.round(h * DPR);
+  if (c.cv.width !== cw || c.cv.height !== ch) { c.cv.width = cw; c.cv.height = ch; c.g = null; }
+  return c.g || (c.g = c.cv.getContext('2d'));
+}
+// the sky (gradient, sun glow, turning rays, far lightning) only changes slowly: repaint it every third frame
+// warming up a place before it is needed (warmBackdrop): paint at most BGC.warm pictures that are not made yet, draw nothing
+function bgWarmSkip(made) { if (BGC.warm === null) return false; if (made || BGC.warm <= 0) return true; BGC.warm--; return false; }
+function warmBackdrop(th) {   // one picture per call; true once the place's backdrop is all made
+  BGC.warm = 1; const was = BGC.cur, scratch = warmBackdrop.g || (warmBackdrop.g = document.createElement('canvas').getContext('2d'));
+  try { drawInto(scratch, () => drawBackdrop(th, { x: cam.x, y: cam.y, z: cam.z }, G.t)); } finally { const done = BGC.warm === 1; BGC.warm = null; BGC.cur = was; return done; }
+}
+function cachedSky(th, cam, t) {
+  const c = BGC.cur.sky || (BGC.cur.sky = { cv: document.createElement('canvas'), fresh: false });
+  if (bgWarmSkip(c.fresh)) return;
+  if (!c.fresh || BGC.frame % 3 === 2 || c.cv.width !== Math.round(W * DPR) || c.cv.height !== Math.round(H * DPR)) {
+    const g = bgCanvas(c, W, H); g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, W, H);
+    drawInto(g, () => drawSky(th, cam, t)); c.fresh = true;
+  }
+  ctx.drawImage(c.cv, 0, 0, W, H);
+}
 function layer(p, tw, base, painter, cam, seed) {
-  const z = cam.z * p * 0.9 + 0.1 * p, left = cam.x * p - W / 2 / z, right = cam.x * p + W / 2 / z;
-  const by = H * 0.62 + (base - cam.y * p * 0.55) * z;
-  ctx.save(); ctx.translate(W / 2, by); ctx.scale(z, z); ctx.translate(-cam.x * p, 0);
-  for (let k = Math.floor(left / tw) - 1; k <= Math.ceil(right / tw); k++) painter(k * tw, srnd(k * 7919 + seed), k, tw);
-  ctx.restore();
+  const z = cam.z * p * 0.9 + 0.1 * p, ox = W / 2 - cam.x * p * z, oy = H * 0.62 + (base - cam.y * p * 0.55) * z;   // screen = layer * z + (ox, oy)
+  const n = BGC.i++, c = BGC.cur.list[n] || (BGC.cur.list[n] = { cv: document.createElement('canvas'), z: 0, ox: 0, oy: 0 });
+  if (bgWarmSkip(c.z)) return;
+  const M = BG_PAD, k = z / c.z, x0 = k * (-M - c.ox) + ox, y0 = k * (-M - c.oy) + oy, every = p < 0.2 ? 6 : 3;
+  const fits = c.z && k > 0.9 && k < 1.12 && x0 <= 0 && y0 <= 0 && x0 + (W + 2 * M) * k >= W && y0 + (H + 2 * M) * k >= H;
+  if (!fits || (BGC.frame + n) % every === 0) {
+    const g = bgCanvas(c, W + 2 * M, H + 2 * M);
+    g.setTransform(DPR, 0, 0, DPR, M * DPR, M * DPR); g.clearRect(-M, -M, W + 2 * M, H + 2 * M); g.translate(ox, oy); g.scale(z, z);
+    const left = (-M - ox) / z, right = (W + M - ox) / z;
+    drawInto(g, () => { for (let k = Math.floor(left / tw) - 1; k <= Math.ceil(right / tw); k++) painter(k * tw, srnd(k * 7919 + seed), k, tw); });
+    c.z = z; c.ox = ox; c.oy = oy;
+    ctx.drawImage(c.cv, -M, -M, W + 2 * M, H + 2 * M);
+    return;
+  }
+  ctx.drawImage(c.cv, x0, y0, (W + 2 * M) * k, (H + 2 * M) * k);
 }
 function drawSky(th, cam, t) {
   const T = THEMES[th], g = ctx.createLinearGradient(0, 0, 0, H);
@@ -351,7 +397,8 @@ function drawSky(th, cam, t) {
 }
 function drawBackdrop(th, cam, t) {
   const T = THEMES[th];
-  drawSky(th, cam, t);
+  backdropStart(th);
+  cachedSky(th, cam, t);
   if (th === 'meadow') {
     // fluffy clouds drifting by
     layer(0.04, 800, -260, (x, r) => { for (let i = 0; i < 2; i++) cloud(x + r() * 700 + ((t * 8) % 800), -60 - r() * 260, 0.7 + r() * 0.6); }, cam, 9);
@@ -912,7 +959,7 @@ function drawBot(g, p) {
     }
   };
   const look0 = p.look || SAVE.look;
-  if (look0.cape && look0.cape !== 'none' && !p.noCape) drawStaticCape(g, look0.cape, neck);
+  if (look0.cape && look0.cape !== 'none' && !p.noCape) drawStaticCape(g, look0.cape, neck, look0);
   arm(p.arms[1], true);
   leg(p.legs[1], true);
   // the seat of the pants and the belt
@@ -932,7 +979,7 @@ function drawBot(g, p) {
   g.fillStyle = '#8a8296'; g.beginPath(); g.arc(-5.5, 3.5, 2.2, 0, TAU); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.4; g.stroke();
   drawFace(g, look.face || 'twin', p.hurt ? '#ff5f6f' : ec, p.eyes || 0, 1 + (p.wide || 0) * 0.5);
   if (look.hair === 'bald') { g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(-3, -7.5, 3.6, 1.8, -0.5, 0, TAU); g.fill(); }
-  drawHat(g, look.hat);
+  drawHat(tintedFor(g, look, 'hat', look.hat), look.hat);
   g.restore();
   // the near arm, holding the gun if there is one
   const W = p.gun && WEAPONS[p.gun];
@@ -1079,9 +1126,41 @@ const CAPES = {
   starry:  { out: '#1a1a4a', in: '#3a3a8a', stars: true, hem: '#c6b8ff' },
   knight:  { out: '#2a4ab0', in: '#ffd23f', hem: '#ffd23f', badge: true },
 };
+/* ---------------- free colours for hats and capes ----------------
+   An item listed in TINTABLE can be repainted any of the TINTS, free (look.tints['hat:beanie'] = '#ff5fa2'). Its first
+   listed colour becomes the one you picked; its other listed colours follow as shades of it, as much darker as they were.
+   A hat is drawn through a stand-in context that swaps those colours as they are set; a cape just gets a recoloured copy. */
+const TINTS = ['#e0413a', '#ff8a3a', '#ffd23f', '#a6e83a', '#2ee6a6', '#2ab0b0', '#49a6ff', '#3a4ac8', '#a06bff', '#ff5fa2', '#8a5a32', '#f4f0f8', '#8a8296', '#2b2238'];
+const TINTABLE = {
+  hat: { cap: ['#e0413a'], beanie: ['#2ee6a6', '#1fa87a'], tophat: ['#e0413a'], bandana: ['#e0413a'], party: ['#49a6ff'], chef: ['#ffffff'], cowboy: ['#a8703a', '#4a2a1a'],
+    pirate: ['#2b2238'], wizard: ['#3a4ac8'], explorer: ['#c8a46a', '#6a4a2a'], miner: ['#ffc93a'], viking: ['#9a96a8'], headphones: ['#ff5fa2'] },
+  cape: { hero: ['#d8302a', '#8a1a1a'], shadow: ['#7a3ac8'], royal: ['#7a3ac8'], scarf: ['#2ee6a6'], bee: ['#ffd23f'], tatters: ['#8a7a68', '#5a4a3a'], knight: ['#2a4ab0'], relic: ['#2f7a5a'] },
+};
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] + 8;
+const lookTint = (look, kind, id) => (look && look.tints && TINTABLE[kind] && TINTABLE[kind][id] && look.tints[kind + ':' + id]) || null;
+// old colour (lower case) -> new colour, for an item painted hex
+function tintMap(kind, id, hex) {
+  const cols = TINTABLE[kind][id], base = hexRgb(cols[0]), to = hexRgb(hex), m = { [cols[0]]: hex };
+  for (const c of cols.slice(1)) { const k = lum(hexRgb(c)) / lum(base); m[c] = '#' + to.map(v => Math.round(Math.min(255, v * k)).toString(16).padStart(2, '0')).join(''); }
+  return m;
+}
+function tintedFor(g, look, kind, id) {
+  const hex = lookTint(look, kind, id); if (!hex) return g;
+  const m = tintMap(kind, id, hex);
+  return new Proxy(g, {
+    get: (t, k) => { const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+    set: (t, k, v) => { t[k] = (k === 'fillStyle' || k === 'strokeStyle') && typeof v === 'string' && m[v.toLowerCase()] || v; return true; },
+  });
+}
+function capeColours(kind, look) {
+  const C = CAPES[kind], hex = lookTint(look, 'cape', kind); if (!C || !hex) return C;
+  const m = tintMap('cape', kind, hex), out = {};
+  for (const k in C) out[k] = typeof C[k] === 'string' && m[C[k].toLowerCase()] || C[k];
+  return out;
+}
 // a cape along a list of points (from the shoulders down), w0..w1 wide, in whatever frame the points are in
-function drawCapeStrip(g, kind, pts, w0, w1) {
-  const C = CAPES[kind]; if (!C || pts.length < 2) return;
+function drawCapeStrip(g, kind, pts, w0, w1, look) {
+  const C = capeColours(kind, look); if (!C || pts.length < 2) return;
   const n = pts.length, L = [], R = [];
   for (let i = 0; i < n; i++) {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
@@ -1110,9 +1189,9 @@ function drawCapeStrip(g, kind, pts, w0, w1) {
   if (C.badge && n > 3) { const p = at(2, 0.5); g.fillStyle = C.in; g.strokeStyle = INK; g.lineWidth = 1.5; g.beginPath(); for (let k = 0; k < 16; k++) { const r = k % 2 ? 3 : 4.4, a = k * Math.PI / 8; g.lineTo(p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }
 }
 // hanging behind the back, for the shop and cutscenes
-function drawStaticCape(g, kind, neck) {
+function drawStaticCape(g, kind, neck, look) {
   const pts = []; for (let i = 0; i < 6; i++) pts.push([neck[0] - 3 - i * 3.2 - i * i * 0.25, neck[1] + 2 + i * 7.6]);
-  drawCapeStrip(g, kind, pts, 10, 18);
+  drawCapeStrip(g, kind, pts, 10, 18, look);
 }
 // the other hair styles, all drawn behind the head circle in the head frame (x forward, y down, radius 12.5)
 function drawHair(g, style, col, off) {
@@ -1452,9 +1531,10 @@ function gunIcon(w, size) {
   return c;
 }
 // the robot standing in a given pair of pants (shop cards)
-function botIcon(pants, w, h, gun, look) {
+// roomy: drawn smaller and lower, leaving space above for tall hats and hair
+function botIcon(pants, w, h, gun, look, roomy) {
   const c = document.createElement('canvas'), d = Math.min(2, window.devicePixelRatio || 1); c.width = w * d; c.height = h * d; c.style.width = w + 'px'; c.style.height = h + 'px';
-  const g = c.getContext('2d'); g.scale(d, d); g.translate(w / 2 - 6, h * 0.66); const k = h / 110; g.scale(k, k);
+  const g = c.getContext('2d'); g.scale(d, d); g.translate(w / 2 - 6, h * (roomy ? 0.74 : 0.66)); const k = h / (roomy ? 140 : 110); g.scale(k, k);
   drawBot(g, Object.assign(standPose(), { face: 1, gun: gun || null, pants, look, staticHair: true, arms: [[0.5, 0.9], [-0.3, 0.3]] }));
   return c;
 }
