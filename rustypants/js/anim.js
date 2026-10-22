@@ -195,7 +195,7 @@ function animToWorld(s, lx, ly) {
 function animHeadWorld(s) { const h = headLocal(ANIM.cur); return animToWorld(s, h.x, h.y); }
 // where the gun is: the shoulder of the aiming arm and the muzzle at the end of the gun, as offsets from the body,
 // so the sim can fire from the barrel you see (drawBot draws the arm straight out along the aim, then the gun)
-const GUN_LEN = { pistol: 15, deagle: 24, uzi: 23, shotgun: 31, laser: 31, knife: 19, machete: 30, sword: 45, rifle: 32, minigun: 36, rpg: 38 };
+const GUN_LEN = { pistol: 15, deagle: 24, revolver: 25, uzi: 23, shotgun: 31, laser: 31, knife: 19, machete: 30, sword: 45, rifle: 32, repeater: 42, minigun: 36, rpg: 38 };
 function animGun(s, aim) {
   const P = s.P, C = ANIM.cur; if (!C) return null;
   const H = headLocal(C), shx = H.nx - Math.sin(C.lean) * 3, shy = H.ny + Math.cos(C.lean) * 3;

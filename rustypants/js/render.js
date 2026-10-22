@@ -644,13 +644,15 @@ function drawSpeedLines(P, t) {
 // a gear you pick up flies up into the counter in the corner, which gives a little bump when it lands
 const FLY = [];
 function drawFlyers(dt) {
-  if (!FLY.length) return;
-  const el = $('#hudGears'), r = el.getBoundingClientRect(), tx = r.left + 18, ty = r.top + r.height / 2;
+  if (!FLY.length) { FLY.r = null; return; }
+  // where the counter is: read once per batch of flyers (a layout read every frame stalls the frame)
+  if (!FLY.r || FLY.rW !== innerWidth || FLY.rH !== innerHeight) { FLY.r = $('#hudGears').getBoundingClientRect(); FLY.rW = innerWidth; FLY.rH = innerHeight; }
+  const r = FLY.r, tx = r.left + 18, ty = r.top + r.height / 2;
   for (let i = FLY.length - 1; i >= 0; i--) {
     const f = FLY[i]; f.t += dt; const u = Math.min(1, f.t / 0.5), e = u * u * (3 - 2 * u);
     const x = f.x + (tx - f.x) * e, y = f.y + (ty - f.y) * e - Math.sin(u * Math.PI) * 80;
     drawGear3D(ctx, x, y, f.a + f.t * 14, 0.5 * (1 - u * 0.4));
-    if (u >= 1) { FLY.splice(i, 1); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    if (u >= 1) { FLY.splice(i, 1); const el = $('#hudGears'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   }
 }
 function drawTargetArrow(s, t) {
@@ -788,9 +790,12 @@ function handleEvents(s) {
       case 'beacon': SFX.oil(); SFX.gate(); puff(e.x, e.y - 30, { k: 'ring', life: 0.5, r: 50, col: '#ffb03a' }); for (let i = 0; i < 12; i++) puff(e.x, e.y - 30, { vx: rand(-80, 80), vy: rand(-260, -80), g: -40, life: 0.8 + Math.random() * 0.6, r: 2 + Math.random() * 2, col: Math.random() < 0.5 ? '#ffd23f' : '#ff8a3a' }); break;
       case 'slide': SFX.slide(); steam(e.x, e.y, 6, 0, -20); break;
       case 'bump': SFX.bump(); sparks(e.x, e.y, 6, Math.PI, 1.5, 250); shake(4); break;
-      case 'shot': SFX[e.w](); G.muzzle = 0.06; if (e.w === 'deagle') { shake(5); steam(e.x, e.y, 3, Math.cos(e.a) * 120, Math.sin(e.a) * 120); }
+      case 'shot': SFX[e.w](); G.muzzle = 0.06; if (e.w === 'deagle' || e.w === 'repeater') { shake(e.w === 'repeater' ? 7 : 5); steam(e.x, e.y, 3, Math.cos(e.a) * 120, Math.sin(e.a) * 120); }
         puff(e.x, e.y, { k: 'chunk', vx: -Math.cos(e.a) * 80 + rand(-40, 40), vy: -220, g: 1500, life: 0.6, r: 1.6, rot: 0, vr: 20, col: '#ffd23f' }); break;
       case 'swap': SFX.swap(); syncGunbar(true); break;
+      case 'shieldbreak': SFX.shieldbreak(); shake(4); sparks(e.x, e.y, 14, e.face > 0 ? 0 : Math.PI, 1.6, 420, '#cfe6f6'); for (let i = 0; i < 5; i++) puff(e.x, e.y + rand(-20, 20), { k: 'chunk', vx: e.face * rand(60, 240), vy: rand(-380, -120), g: 1500, life: 0.9, r: 3, rot: rand(0, 6), vr: rand(-12, 12), col: '#aabed7' }); break;
+      case 'reload': SFX.reload(); break;
+      case 'reloaded': SFX.reloaded(); if (e.w === G.sim.P.gun) puff(e.x, e.y - 70, { k: 'text', txt: 'RELOADED', r: 14, col: '#ffd23f', life: 0.7, vy: -50 }); break;
       case 'swing': {
         SFX.swing(); const dir = Math.cos(e.a) >= 0 ? 1 : -1;
         puff(e.x, e.y, { k: 'slash', a: e.a, r: e.reach, dir, w: e.w, life: e.w === 'knife' ? 0.2 : 0.28 });
@@ -1045,7 +1050,7 @@ function render() {
   // rockets: a little missile with a flame behind it, trailing smoke
   for (const b of s.bullets) if (b.rocket) { const a = Math.atan2(b.vy, b.vx); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(a); ctx.fillStyle = 'rgba(255,170,60,.9)'; ctx.beginPath(); ctx.moveTo(-10, -4); ctx.lineTo(-24 - Math.random() * 10, 0); ctx.lineTo(-10, 4); ctx.fill(); ctx.fillStyle = '#c9c3cf'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-10, -4); ctx.lineTo(6, -4); ctx.quadraticCurveTo(14, 0, 6, 4); ctx.lineTo(-10, 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#c8302a'; ctx.fillRect(2, -4, 4, 8); ctx.restore();
     if (!calm() && Math.random() < 0.7) puff(b.x - Math.cos(a) * 18, b.y - Math.sin(a) * 18, { vx: rand(-20, 20), vy: rand(-30, 0), life: 0.6, r: 5, grow: 18, col: 'rgba(200,200,210,', k: 'smoke', drag: 1 }); }
-  for (const b of s.bullets) if (!b.rocket) { const big = b.w === 'deagle', k = Math.min(big ? 0.02 : 0.014, Math.hypot(b.x - b.ox, b.y - b.oy) / (Math.hypot(b.vx, b.vy) || 1)); ctx.strokeStyle = big ? '#fff6b0' : '#ffd23f'; ctx.lineWidth = big ? 5 : 3; ctx.beginPath(); ctx.moveTo(b.x - b.vx * k, b.y - b.vy * k); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  for (const b of s.bullets) if (!b.rocket) { const big = b.w === 'deagle' || b.w === 'repeater', k = Math.min(big ? 0.02 : 0.014, Math.hypot(b.x - b.ox, b.y - b.oy) / (Math.hypot(b.vx, b.vy) || 1)); ctx.strokeStyle = big ? '#fff6b0' : '#ffd23f'; ctx.lineWidth = big ? 5 : 3; ctx.beginPath(); ctx.moveTo(b.x - b.vx * k, b.y - b.vy * k); ctx.lineTo(b.x, b.y); ctx.stroke(); }
   for (const b of s.bolts) if (b.snow) { ctx.fillStyle = '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#cfe6f6'; ctx.beginPath(); ctx.arc(b.x + 3, b.y + 3, 4, 0, TAU); ctx.fill(); }
   for (const b of s.bolts) if (b.feather) { const a = Math.atan2(b.vy, b.vx); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(a); ctx.fillStyle = '#c6cce0'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(10, 0); ctx.quadraticCurveTo(0, -7, -22, -4); ctx.lineTo(-18, 0); ctx.lineTo(-22, 4); ctx.quadraticCurveTo(0, 7, 10, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#6a6e88'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-26, 0); ctx.stroke(); ctx.restore(); }
   for (const b of s.bolts) if (b.bullet) { ctx.strokeStyle = '#fff2b0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.02, b.y - b.vy * 0.02); ctx.lineTo(b.x, b.y); ctx.stroke(); }
@@ -1595,9 +1600,12 @@ function drawLever(it, t) {
   }
 }
 function drawSign(sg) {
-  const txt = (sg.text.split('|')[IN.touchMode ? 1 : 0] || sg.text.split('|')[0]);
   ctx.font = '600 17px Fredoka, sans-serif';
-  const lines = wrap(txt, 250), w = 280, h = lines.length * 21 + 18;
+  // the wrapped lines are kept on the sign (measuring text every frame adds up); redone if the controls change
+  // or the font finishes loading
+  const mode = (IN.touchMode ? 1 : 0) + (document.fonts && document.fonts.status === 'loaded' ? 2 : 0);
+  if (!sg.lines || sg.linesMode !== mode) { const txt = (sg.text.split('|')[IN.touchMode ? 1 : 0] || sg.text.split('|')[0]); sg.lines = wrap(txt, 250); sg.linesMode = mode; }
+  const lines = sg.lines, w = 280, h = lines.length * 21 + 18;
   const x = sg.x - w / 2, y = sg.y - h;
   ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(sg.x, sg.y); ctx.lineTo(sg.x, sg.y + 400); ctx.stroke();
   ctx.strokeStyle = '#6a6478'; ctx.lineWidth = 3; ctx.stroke();
@@ -1939,6 +1947,14 @@ function drawFoe(f, t, s) {
     drawBumperCar(f.x, f.y - 4, ['#ff4f5f', '#5cc84c', '#ffd23f', '#a06bff'][Math.abs(Math.round(f.hx)) % 4], t, f.vx < 0 ? -1 : 1, f.fly ? f.spin : 0);
   } else if (f.boss) {
     drawBossFoe(f, t, s);
+  } else if (f.k === 'trooper') {
+    // a marksman's laser sight while it lines up (solid and flickering just before the shot)
+    if (f.st === 'aim' && RustyPants.TROOP[f.arm].sight) {
+      const x0 = f.x + f.face * 6, y0 = f.y - 46, len = 1200, hit = s.ray(x0, y0, x0 + Math.cos(f.aim) * len, y0 + Math.sin(f.aim) * len), late = f.tt < 0.35;
+      ctx.strokeStyle = late ? (Math.sin(t * 60) > 0 ? 'rgba(255,60,60,.95)' : 'rgba(255,200,200,.9)') : 'rgba(255,60,60,.45)'; ctx.lineWidth = late ? 2.5 : 1.5;
+      if (!late) ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(hit ? hit.x : x0 + Math.cos(f.aim) * len, hit ? hit.y : y0 + Math.sin(f.aim) * len); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.save(); ctx.translate(f.x, f.y); drawTrooper(ctx, f, t, (G.level && G.level.theme) || 'yard'); ctx.restore();
   } else if (f.k === 'mech') {
     drawWreckingBall(ctx, f, t);
     ctx.save(); ctx.translate(f.x, f.y); drawMech(ctx, f, t); ctx.restore();

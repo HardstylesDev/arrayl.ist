@@ -1395,7 +1395,7 @@ function drawUp(t, k) {
   if (k === 'dash' && t >= 2.82 && t < 3.5) mkJunk(-560);   // head first in the junk pile, legs kicking
 }
 // a weapon: a few tin cans on a drum out the side of the stall, and Penny's merchandise in the line of fire
-const MK_GUN = { machete: 'Wide chopping swings', sword: 'Long reach, and it swats lasers away', deagle: 'Slow, loud, and it hits like a truck', uzi: 'Hold to spray', shotgun: 'Six pellets at once', laser: 'Cuts through a whole line of trouble', rifle: 'Fast, accurate, fully automatic', minigun: 'Spins up, then never stops', rpg: 'One rocket, one big bang' };
+const MK_GUN = { machete: 'Wide chopping swings', sword: 'Long reach, and it swats lasers away', deagle: 'Slow, loud, and it hits like a truck', revolver: 'Six quick shots, then a long reload', repeater: 'One heavy round at a time, and a mule kick', uzi: 'Hold to spray', shotgun: 'Six pellets at once', laser: 'Cuts through a whole line of trouble', rifle: 'Fast, accurate, fully automatic', minigun: 'Spins up, then never stops', rpg: 'One rocket, one big bang' };
 function gunStory(m) {
   const w = WEAPONS[m.key] ? m.key : 'deagle', W = WEAPONS[w], melee = !!W.melee, rpg = w === 'rpg';
   const lines = [

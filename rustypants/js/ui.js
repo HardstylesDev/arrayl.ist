@@ -70,6 +70,13 @@ function styleShow(text, kind) {
 
 /* ---------------- HUD ---------------- */
 const HUD = { hp: -1, max: -1, gears: -1, gun: '', ammo: '' };
+// the HUD is synced every frame: touch the DOM only when a value really changes (a write, even of the same text, makes
+// the browser redo style and layout, and the gear flyers read the layout back straight after)
+const HUDW = new Map();
+function hudSet(sel, key, v) {
+  let c = HUDW.get(sel + key); if (!c) HUDW.set(sel + key, c = { el: $(sel), v: undefined });
+  if (c.v === v) return; c.v = v; if (key === 'text') c.el.textContent = v; else c.el.style[key] = v;
+}
 function syncHud(force) {
   const s = G.sim; if (!s) return;
   const P = s.P;
@@ -81,31 +88,39 @@ function syncHud(force) {
   }
   const gears = G.hub ? SAVE.gears : s.stats.gears;
   if (force || HUD.gears !== gears) { $('#hudGears').textContent = `${gears}`; HUD.gears = gears; }
-  $('#hudTime').textContent = G.hub ? '' : fmtT(s.stats.time);
-  $('#hudTime').style.display = G.hub ? 'none' : '';
-  $('#hudHp').style.visibility = G.hub ? 'hidden' : '';
+  hudSet('#hudTime', 'text', G.hub ? '' : fmtT(s.stats.time));
+  hudSet('#hudTime', 'display', G.hub ? 'none' : '');
+  hudSet('#hudHp', 'visibility', G.hub ? 'hidden' : '');
   syncBossBar();
-  if (PR().speedo) { const sp = P.speed || 0; $('#speedo i').style.width = clamp(sp / 1600 * 100, 0, 100) + '%'; $('#speedo b').textContent = Math.round(sp / 10) + ' km/h'; }
+  if (PR().speedo) { const sp = P.speed || 0; hudSet('#speedo i', 'width', clamp(sp / 1600 * 100, 0, 100).toFixed(1) + '%'); hudSet('#speedo b', 'text', Math.round(sp / 10) + ' km/h'); }
   syncGunbar(force);
 }
 // the boss's health, across the top while you fight it
 function syncBossBar() {
   const s = G.sim, B = s && s.boss, on = !!(B && B.awake && !B.dead && G.mode === 'play'), el = $('#bossbar');
-  el.classList.toggle('on', on);
+  if (HUD.boss !== on) { HUD.boss = on; el.classList.toggle('on', on); }
   if (!on) return;
   if (el.dataset.k !== B.k) { el.dataset.k = B.k; $('#bossName').textContent = B.name; $('#bossTitle').textContent = B.title; }
-  $('#bossFill').style.width = (100 * B.hp / B.max) + '%';
+  hudSet('#bossFill', 'width', (100 * B.hp / B.max).toFixed(1) + '%');
   el.classList.toggle('open', !!B.open);
 }
+// rounds left in a gun's mag, or -1 while it reloads ('' for a gun without one)
+const magLeft = (P, w) => !WEAPONS[w].mag ? '' : P.reloadT && P.reloadT[w] > 0 ? -1 : P.mag && P.mag[w] !== undefined ? P.mag[w] : WEAPONS[w].mag;
+const magText = (P, w) => magLeft(P, w) < 0 ? 'reload' : '•'.repeat(magLeft(P, w));
 function syncGunbar(force) {
   const s = G.sim; if (!s) return;
   const P = s.P, sig = P.gun + GUNS.map(w => P.has[w] ? 'i' : '-').join(',');
-  if (!force && sig === HUD.ammo) return; HUD.ammo = sig;
+  if (!force && sig === HUD.ammo) {   // same guns: only the rounds left can have changed
+    const m = GUNS.map(w => P.has[w] ? magLeft(P, w) : '').join(); if (m === HUD.mags) return; HUD.mags = m;
+    for (const b of $('#gunbar').children) { const sm = b.querySelector('small'); if (sm) sm.textContent = magText(P, b.dataset.w); }
+    return;
+  }
+  HUD.ammo = sig; HUD.mags = null;
   const bar = $('#gunbar'); bar.textContent = '';
   for (const w of GUNS) {
     if (!P.has[w]) continue;
     const b = document.createElement('button'); b.className = 'gbtn' + (P.gun === w ? ' on' : '');
-    b.appendChild(gunIcon(w, 18)); b.insertAdjacentHTML('beforeend', `<span class="key">${WEAPONS[w].key}</span><b>${WEAPONS[w].name.replace(/^(Rusty|Scrap|Neon) /, '')}</b>`);
+    b.appendChild(gunIcon(w, 18)); b.insertAdjacentHTML('beforeend', `<span class="key">${WEAPONS[w].key}</span><b>${WEAPONS[w].name.replace(/^(Rusty|Scrap|Neon) /, '')}</b>${WEAPONS[w].mag ? `<small>${magText(P, w)}</small>` : ''}`); b.dataset.w = w;
     b.onclick = e => { e.stopPropagation(); IN.tap.gun = w; };
     bar.appendChild(b);
   }
@@ -424,7 +439,7 @@ $('#btnResume').onclick = () => { SFX.click(); resumeGame(); };
 const restart = () => startLevel(G.level, !!(G.rush || G.parent));
 $('#btnRestart').onclick = () => { SFX.click(); restart(); };
 $('#btnQuit').onclick = () => { SFX.click(); G.paused = false; if (G.hub) showTitle(); else backToHub(zoneOf(G.level).door); };
-const WHY = { hopper: 'Flattened by a Hopper.', turret: 'Shot by a turret.', roller: 'Spiked by a Roller. Do not stomp those.', swooper: 'A Swooper dive-bombed you.', beetle: 'A Scrap Beetle got you.', drone: 'Bumped into a Laser Drone.', laser: 'Lasered.', ball: 'Flattened by a wrecking ball.', mech: 'Ran into a mech.', molten: 'Molten slag is HOT.', piston: 'Squashed by a piston.', fall: 'That was a long way down.',
+const WHY = { trooper: 'Walked into a Scrap Trooper.', hopper: 'Flattened by a Hopper.', turret: 'Shot by a turret.', roller: 'Spiked by a Roller. Do not stomp those.', swooper: 'A Swooper dive-bombed you.', beetle: 'A Scrap Beetle got you.', drone: 'Bumped into a Laser Drone.', laser: 'Lasered.', ball: 'Flattened by a wrecking ball.', mech: 'Ran into a mech.', molten: 'Molten slag is HOT.', piston: 'Squashed by a piston.', fall: 'That was a long way down.',
   mower: 'Mowed down by Mower Max.', magnet: 'Clamped by the Junk King.', junk: 'Bonked by flying junk.', press: 'Pressed flat. Quota met.', steam: 'Steamed like a dumpling.', ceo: 'Fired by the CEO.', harvester: 'Harvested by Harvester Hank.', kraken: 'Squeezed by Admiral Kraken.', stormblimp: 'Struck down by the Storm Baron.', drill: 'Drilled by the Drill Sergeant.', owl: 'Swooped on by Nocturna.', knight: 'Cut down by Sir Rustalot.', feather: 'Pinned by a steel feather.', golem: 'Flattened by Magmaw.', boulder: 'Flattened by a runaway boulder.', sheriff: 'Outdrawn by Sheriff Sixgun.', drown: 'Ran out of air. Robots need it too, apparently.', bee: 'Stung by Queen Bzzz.', honey: 'Stuck in honey. Sweet, but fatal.', angler: 'Swallowed by the Angler.', bubble: 'Popped by a bubble.', ghost: 'Spooked by Count Flicker.', pie: 'Pied! Right in the visor.', bomb: 'Blown up by a juggling bomb.', plate: 'Hit by the good china.', idol: 'Soaked by the Drowned Idol.', roof: 'The temple roof came down. Wrong rune!', orb: 'Zapped by a thunder orb.', bale: 'Bowled over by a hay bale.', yeti: 'Bear-hugged by the Yeti-9000.', snowball: 'Snowballed.', wave: 'Knocked over by a shockwave. Jump them!' };
 function openDead(why) {
   G.mode = 'dead'; show('dead'); $('#deadWhy').textContent = WHY[why] || 'You fell apart.';

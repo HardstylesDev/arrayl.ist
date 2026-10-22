@@ -292,6 +292,45 @@ console.log('physics');
   ok(s.P.vx < vx0 - 500, `deagle recoil in mid-air (vx ${vx0.toFixed(0)} -> ${s.P.vx.toFixed(0)})`);
 }
 
+{ // the six-shooter: six quick shots, then it stops to reload, then fires again; a part-empty one tops up once you let go
+  const s = new Sim(track(b => b.flat(3000)), { guns: { revolver: true } }); s.P.gun = 'revolver'; let shots = 0, at = [];
+  for (let i = 0; i < 4 / DT; i++) { s.step(inp({ fire: true, aim: 0 })); for (const e of s.ev) if (e.k === 'shot') { shots++; at.push(i); } s.ev.length = 0; }
+  ok(at.length > 6 && at[5] * DT < 0.6 && at[6] - at[5] > 0.9 / DT, `six-shooter: 6 shots in ${(at[5] * DT).toFixed(2)}s, then a ${((at[6] - at[5]) * DT).toFixed(2)}s reload`);
+  const q = new Sim(track(b => b.flat(3000)), { guns: { revolver: true } }); q.P.gun = 'revolver';
+  for (let i = 0; i < 10; i++) q.step(inp({ fire: true, aim: 0 }));
+  const left = q.P.mag.revolver; for (let i = 0; i < 3 / DT; i++) q.step(inp({}));
+  ok(left < 6 && q.P.mag.revolver === 6, `six-shooter tops up when you stop firing (${left} -> ${q.P.mag.revolver})`);
+  ok(WEAPONS.revolver.dmg > WEAPONS.pistol.dmg, 'six-shooter hits harder than the pistol');
+}
+{ // the lever repeater: slow, but one round does what five pistol rounds do, and it kicks in mid-air
+  const s = new Sim(track(b => b.flat(3000), 1500), { guns: { repeater: true } }); s.P.gun = 'repeater';
+  for (let i = 0; i < 40; i++) { const c = inp({ jump: true }); if (i === 0) c.tap.jump = true; s.step(c); }
+  const vx0 = s.P.vx; s.step(inp({ jump: true, fire: true, aim: 0 }));
+  ok(s.P.vx < vx0 - 400, `repeater recoil in mid-air (vx ${vx0.toFixed(0)} -> ${s.P.vx.toFixed(0)})`);
+  const W = WEAPONS.repeater; ok(W.dmg >= 4 && W.rate > 0.6 && W.speed * W.life > 2800, `repeater: ${W.dmg} dmg, ${W.rate}s a shot, ${(W.speed * W.life).toFixed(0)} px range`);
+}
+
+{ // scrap troopers: one spots you and opens fire; a riot shield soaks pistol rounds from the front, not from behind, and
+  // the laser and a stomp get past it; from the Scrapyard on, some beetles are troopers
+  const T = RustyPants.TROOP;
+  { const s = new Sim(track(b => { b.flat(200); b.trooper(600, 'gun'); b.flat(1500); }), {}); let shot = false;
+    for (let i = 0; i < 4 / DT && !shot; i++) { s.step(inp({})); shot = s.bolts.some(q => q.troop); s.ev.length = 0; }
+    ok(shot, 'trooper: a gunner spots you and opens fire'); }
+  const shieldRun = (gun, behind) => { const s = new Sim(track(b => { b.flat(200); b.trooper(behind ? -100 : 500, 'shield', 10); b.flat(1500); }, behind ? 1000 : 60), { guns: { [gun]: true } });
+    const f = s.foes[0]; f.face = behind ? -1 : -1; s.P.gun = gun; s.P.inv = 99;
+    for (let i = 0; i < 1.5 / DT && !f.dead; i++) { f.aw = 0.5; f.lx = behind ? f.x - 500 : s.P.x; s.step(inp({ fire: true, aim: behind ? Math.PI : 0 })); s.ev.length = 0; }
+    return f; };
+  { const f = shieldRun('pistol', false); ok(f.shield < T.shield.shield && (f.shield > 0 ? f.hp === T.shield.hp : true), `riot shield soaks pistol rounds from the front (shield ${f.shield.toFixed(1)}, hp ${f.hp})`); }
+  { const f = shieldRun('pistol', true); ok(f.shield === T.shield.shield && (f.dead || f.hp < T.shield.hp), `riot shield does nothing from behind (shield ${f.shield}, hp ${f.dead ? 'dead' : f.hp})`); }
+  { const f = shieldRun('laser', false); ok(f.shield === T.shield.shield && (f.dead || f.hp < T.shield.hp), `the laser cuts past a riot shield (hp ${f.dead ? 'dead' : f.hp})`); }
+  { const f = shieldRun('repeater', false); ok(f.shield <= 0, `the repeater breaks a riot shield in ${Math.ceil(T.shield.shield / WEAPONS.repeater.dmg)} rounds (shield ${f.shield})`); }
+  { const s = new Sim(track(b => { b.flat(300); b.trooper(260, 'gun', 10); b.flat(1500); }), {}), f = s.foes[0]; s.P.x = f.x; s.P.y = f.y - 160; s.P.g = null; s.P.vy = 300; s.P.inv = 0;
+    for (let i = 0; i < 0.5 / DT && !f.dead; i++) { f.aw = 0; s.step(inp({ jump: true })); s.ev.length = 0; }
+    ok(f.hp < T.gun.hp, `trooper: stomping hurts it (hp ${f.dead ? 'dead' : f.hp})`); }
+  const count = zi => LEVELS.filter(l => l.zone === zi).reduce((n, l) => n + l.build().foes.filter(q => q.k === 'trooper').length, 0);
+  ok(count(0) === 0 && count(1) > 0, `troopers: none in Green Valley, ${count(1)} in the Scrapyard`);
+}
+
 // dying in a boss arena puts you back inside it, against a boss at full health (not outside a locked shutter)
 // the heavy guns: the rifle and minigun shred a beetle, one rocket clears a group of three, and a rocket at your feet
 // throws you high without hurting you

@@ -37,10 +37,21 @@ const PH = {
 
 // how foes notice you: how far they see (px), and how well they hear (x the noise's reach)
 const SENSE = { beetle: { range: 430, ears: 1, wits: 0.45 }, drone: { range: 640, ears: 0.8 }, turret: { range: 780, ears: 0.7 }, hopper: { range: 520, ears: 1.1 },
-  roller: { range: 380, ears: 0.6 }, swooper: { range: 330, ears: 1.3 }, mech: { range: 720, ears: 1 } };
+  roller: { range: 380, ears: 0.6 }, swooper: { range: 330, ears: 1.3 }, mech: { range: 720, ears: 1 }, trooper: { range: 680, ears: 1, wits: 0.6 } };
+// scrap troopers: robots your size, each carrying something. keep: the distance it likes to fight from; reach: how far it
+// will shoot; aimT: how long it lines up (the warning you get); turn: how long it takes to turn round on you; shield: how much a riot shield soaks up from the front
+// before it breaks (blades, the laser and blasts get round it; so does shooting from above)
+const TROOP = {
+  gun:    { name: 'Scrap Gunner', hp: 3, turn: 0.3, walk: 70, keep: 380, reach: 720, aimT: 0.55, shots: 2, gap: 0.16, speed: 900, life: 1, spread: 0.04, cd: 1.5, gun: 'pistol' },
+  shield: { name: 'Riot Trooper', hp: 3, turn: 0.9, shield: 7, walk: 50, keep: 240, reach: 620, aimT: 0.6, shots: 1, speed: 850, life: 1, spread: 0, cd: 2, gun: 'pistol' },
+  rifle:  { name: 'Scrap Marksman', hp: 2, turn: 0.4, walk: 50, keep: 640, reach: 1100, aimT: 1.1, shots: 1, speed: 1500, life: 0.9, spread: 0, cd: 2.2, gun: 'rifle', sight: true },
+  brute:  { name: 'Scrap Brute', hp: 5, turn: 0.5, walk: 80, rush: 170, keep: 150, reach: 380, aimT: 0.45, shots: 1, pellets: 4, speed: 800, life: 0.42, spread: 0.32, cd: 1.6, gun: 'shotgun' },
+};
+const TROOP_ARMS = ['gun', 'shield', 'rifle', 'brute'];
 /* ---------------- weapons, upgrades, pants ----------------
    Melee weapons (melee: true) swing an arc in front of you: reach px, arc radians wide. Guns fire bullets
-   (pellets per shot, spread), or a beam that goes straight through every enemy in a line. Ammo is endless. */
+   (pellets per shot, spread), or a beam that goes straight through every enemy in a line. Ammo is endless, but a gun
+   with a mag (shots) has to stop and reload (seconds) when it runs dry, or once you have held fire for a moment. */
 const WEAPONS = {
   knife:   { name: 'Scrap Knife', key: 1, melee: true, rate: 0.22, reach: 54, arc: 1.9, dmg: 1, cost: 0,
              tip: 'Your trusty blade. Quick little stabs, up close.' },
@@ -52,6 +63,8 @@ const WEAPONS = {
              tip: 'Accurate but weak: good for popping drones on the run.' },
   deagle:  { name: 'Desert Eagle', key: 5, rate: 0.55, speed: 2200, dmg: 4, spread: 0, life: 0.9, cost: 220, recoil: 640,
              tip: 'A hand cannon. Slow, but hits like a truck. Fire it in mid-air and the kick shoves you the other way: aim down for a boost.' },
+  revolver: { name: 'Six-Shooter', key: '=', rate: 0.085, speed: 1800, dmg: 2, spread: 0.03, life: 0.85, cost: 260, mag: 6, reload: 1.6,
+             tip: 'Six shots as fast as you can pull the trigger, each one twice a pistol round. Then a long reload.' },
   uzi:     { name: 'Uzi', key: 6, rate: 0.06, speed: 1550, dmg: 0.5, spread: 0.13, life: 0.7, cost: 420,
              tip: 'Hold to spray. Wild spread, huge fire rate: mows down crowds without slowing you down.' },
   shotgun: { name: 'Scattergun', key: 7, rate: 0.7, speed: 1500, dmg: 1, pellets: 6, spread: 0.24, life: 0.34, cost: 320, recoil: 460,
@@ -60,6 +73,8 @@ const WEAPONS = {
              tip: 'An instant beam that cuts through every enemy in a line, and hits targets miles away.' },
   rifle:   { name: 'Assault Rifle', key: 9, rate: 0.1, speed: 1900, dmg: 1, spread: 0.035, life: 0.8, cost: 480,
              tip: 'Fast, accurate, fully automatic. The all-rounder.' },
+  repeater: { name: 'Lever Repeater', key: '[', rate: 0.85, speed: 2700, dmg: 5, spread: 0, life: 1.15, cost: 640, recoil: 560,
+             tip: 'Work the lever, one heavy round at a time. Huge damage, reaches right across the screen, and it kicks like a mule.' },
   // spin: seconds to spin up to full rate (it starts slow); it drags at your feet while it fires
   minigun: { name: 'Minigun', key: 0, rate: 0.045, speed: 1700, dmg: 0.7, spread: 0.1, life: 0.75, cost: 780, spin: 0.7,
              tip: 'Spins up, then never stops. A wall of lead, but it slows you down while it fires.' },
@@ -67,7 +82,7 @@ const WEAPONS = {
   rpg:     { name: 'Rocket Launcher', key: '-', rate: 1.1, speed: 820, dmg: 7, spread: 0, rocket: 140, life: 2.2, cost: 900, recoil: 260,
              tip: 'One rocket, one big bang: everything round where it lands. Aim at your feet for a rocket jump (it will not hurt you).' },
 };
-const GUNS = ['knife', 'machete', 'sword', 'pistol', 'deagle', 'uzi', 'shotgun', 'laser', 'rifle', 'minigun', 'rpg'];
+const GUNS = ['knife', 'machete', 'sword', 'pistol', 'deagle', 'revolver', 'uzi', 'shotgun', 'laser', 'rifle', 'repeater', 'minigun', 'rpg'];
 const UPGRADES = {
   oil:    { name: 'Oil Injection', max: 3, cost: [120, 260, 450], tip: 'One more hit before you fall apart. 3 hits to start, up to 6.' },
   spring: { name: 'Hydraulic Springs', max: 2, cost: [150, 330], tip: 'Jump higher, and shake off hard landings faster.' },
@@ -354,6 +369,7 @@ class Builder {
   // a bat-winged bot hanging in the air (dx, dy from the cursor) that dives at you as you pass
   swooper(dx, dy) { this.foes.push({ k: 'swooper', x: this.x + dx, y: this.y + (dy || -260) }); return this; }
   mech(dx, face) { this.foes.push({ k: 'mech', x: this.x + dx, y: this.y - 300, face: face || -1 }); return this; }
+  trooper(dx, arm, range) { this.foes.push({ k: 'trooper', arm: TROOP[arm] ? arm : 'gun', x: this.x + dx, y: this.y - 300, range: range || 200 }); return this; }
   // a crushing piston that slams down onto the ground at the cursor + dx
   piston(dx, o) { o = o || {}; this.haz.push({ k: 'piston', x: this.x + dx, w: o.w || 96, yg: this.y, top: this.y - (o.h || 230), period: o.period || 2.4, off: o.off || 0 }); return this; }
   laser(dx, h, o) { o = o || {}; this.haz.push({ k: 'laser', x: this.x + dx, y1: this.y, y0: this.y - (h || 300), period: o.period || 2.6, on: o.on || 1.2, off: o.off || 0 }); return this; }
@@ -529,7 +545,7 @@ class Sim {
     const guns = opts.guns || {};
     this.P = { x: L.start.x, y: L.start.y - PH.R - 1, vx: 0, vy: 0, g: null, gs: 0, mode: 'run', curl: false, face: 1, ang: 0, nx: 0, ny: -1,
       hp: Math.max(2, 3 + (up.oil || 0) + (opts.assist ? 2 : 0) - (opts.hard ? 1 : 0)), maxHp: Math.max(2, 3 + (up.oil || 0) + (opts.assist ? 2 : 0) - (opts.hard ? 1 : 0)), inv: 0, gun: guns.pistol ? 'pistol' : opts.loadout ? (GUNS.find(w => guns[w]) || null) : 'knife', has: {}, landT: 9, lastJumpT: 9, chain: 0, swingT: 0,
-      cool: 0, aim: 0, shootT: 0, brake: false, wall: { side: 0, t: 0, v: 0 }, coyote: 0, jbuf: 0, jumping: false, recover: 0, drop: 0, dropSeg: -1,
+      cool: 0, aim: 0, shootT: 0, mag: {}, reloadT: {}, lastShot: 9, brake: false, wall: { side: 0, t: 0, v: 0 }, coyote: 0, jbuf: 0, jumping: false, recover: 0, drop: 0, dropSeg: -1,
       dist: 0, kappa: 0, lastN: null, air: 0, squish: 0 };
     this.spawn = { x: L.start.x, y: L.start.y };
     this.items = L.items.map(it => Object.assign({ got: false, on: false, ph: (it.x * 0.013) % 6.28 }, it));
@@ -713,7 +729,8 @@ class Sim {
     // the minigun spins up while you hold fire (and winds down when you let go); firing it drags at your feet
     const gw = WEAPONS[P.gun];
     if (gw && gw.spin) { P.spin = inp.fire ? Math.min(1, (P.spin || 0) + DT / gw.spin) : Math.max(0, (P.spin || 0) - DT * 1.5); if (inp.fire && P.g && Math.abs(P.gs) > 420) P.gs -= sgn(P.gs) * 900 * DT; } else P.spin = 0;
-    if (inp.fire && P.cool <= 0 && P.gun) this.fire(inp.aim);
+    this.reload(inp.fire);
+    if (inp.fire && P.cool <= 0 && P.gun && !(P.reloadT[P.gun] > 0)) this.fire(inp.aim);
     P.ropeCD -= DT; P.ledgeCD -= DT;
     if (tap.grapple && this.up.grapple && !P.rope && !P.mantle) this.fireGrapple(inp.aim);
     if (tap.dash && this.up.dash && P.dashes > 0 && !P.rope && !P.ledge && !P.mantle) this.dash(ix, inp);
@@ -1118,7 +1135,7 @@ class Sim {
   // back to the last checkpoint with full health (after the scrapped screen)
   respawn() {
     const P = this.P;
-    Object.assign(P, { x: this.spawn.x, y: this.spawn.y - PH.R - 1, vx: 0, vy: 0, g: null, gs: 0, mode: 'run', curl: false, hp: P.maxHp, inv: 1.5, ang: 0, jumping: false, jbuf: 0, lastWall: 0, rope: null, ledge: null, mantle: null, dashT: 0 });
+    Object.assign(P, { x: this.spawn.x, y: this.spawn.y - PH.R - 1, vx: 0, vy: 0, g: null, gs: 0, mode: 'run', curl: false, hp: P.maxHp, inv: 1.5, ang: 0, jumping: false, jbuf: 0, lastWall: 0, rope: null, ledge: null, mantle: null, dashT: 0, mag: {}, reloadT: {} });
     this.bolts.length = 0; this.state = 'play';
     this.resetPieces();
     if (this.bossReset) this.bossReset();
@@ -1132,11 +1149,12 @@ class Sim {
   // a weapon as tuned up at Penny's: each level hits harder and fires faster (blades reach further, rockets blow bigger)
   gunStat(id) {
     const W = WEAPONS[id], lv = (this.gunLv && this.gunLv[id]) || 0; if (!lv) return W;
-    return Object.assign({}, W, { dmg: W.dmg * (1 + 0.25 * lv), rate: W.rate * (1 - 0.1 * lv), reach: W.reach && W.reach * (1 + 0.08 * lv), rocket: W.rocket && W.rocket * (1 + 0.15 * lv), range: W.range && W.range * (1 + 0.1 * lv) });
+    return Object.assign({}, W, { dmg: W.dmg * (1 + 0.25 * lv), rate: W.rate * (1 - 0.1 * lv), reload: W.reload && W.reload * (1 - 0.1 * lv), reach: W.reach && W.reach * (1 + 0.08 * lv), rocket: W.rocket && W.rocket * (1 + 0.15 * lv), range: W.range && W.range * (1 + 0.1 * lv) });
   }
   fire(aim) {
     const P = this.P, w = this.gunStat(P.gun);
-    P.cool = w.rate + (w.spin ? (1 - (P.spin || 0)) * 0.22 : 0); P.shootT = 0.18;
+    P.cool = w.rate + (w.spin ? (1 - (P.spin || 0)) * 0.22 : 0); P.shootT = 0.18; P.lastShot = 0;
+    if (w.mag) { const left = (P.mag[P.gun] ?? w.mag) - 1; P.mag[P.gun] = left; if (left <= 0) this.startReload(P.gun); }
     // from the shoulder out to the muzzle: the game passes in where the drawn gun is (inp.gun); without it, a fixed guess
     const m = this.inp.gun, u = this.upVec(), sx = m ? P.x + m.ox : P.x + u.x * 20, sy = m ? P.y + m.oy : P.y + u.y * 20;
     if (w.melee) return this.swing(w, aim, sx, sy);
@@ -1156,15 +1174,24 @@ class Sim {
       else { P.vx -= cx * w.recoil; P.vy -= cy * w.recoil * 0.9; P.vy = Math.max(P.vy, -1050); P.jumping = false; }
     }
   }
+  // a mag that runs dry reloads; so does a part-empty one once you have let go of fire for a moment. A reload carries on
+  // while the gun is put away, so you can swap and come back to a full cylinder.
+  reload(firing) {
+    const P = this.P; P.lastShot += DT;
+    for (const k in P.reloadT) if (P.reloadT[k] > 0 && (P.reloadT[k] -= DT) <= 0) { P.mag[k] = WEAPONS[k].mag; this.emit('reloaded', { w: k, x: P.x, y: P.y }); }
+    const w = WEAPONS[P.gun];
+    if (w && w.mag && !firing && P.lastShot > 0.5 && (P.mag[P.gun] ?? w.mag) < w.mag && !(P.reloadT[P.gun] > 0)) this.startReload(P.gun);
+  }
+  startReload(k) { const P = this.P; P.reloadT[k] = this.gunStat(k).reload; this.emit('reload', { w: k, x: P.x, y: P.y }); }
   // a melee swing: everything within reach and inside the arc in front of you gets hit (the sword also bats away laser bolts)
   swing(w, aim, sx, sy) {
     const P = this.P; P.swingT = Math.min(0.2, w.rate * 0.8);
     this.emit('swing', { w: P.gun, x: sx, y: sy, a: aim, reach: w.reach, arc: w.arc });
     const inArc = (x, y, r) => { const d = Math.hypot(x - sx, y - sy); return d < w.reach + r && Math.abs(angDiff(aim, Math.atan2(y - sy, x - sx))) < w.arc / 2 + Math.min(0.6, r / Math.max(d, 1)); };
-    const hit = { dmg: w.dmg, vx: Math.cos(aim), vy: Math.sin(aim) };
+    const hit = { dmg: w.dmg, vx: Math.cos(aim), vy: Math.sin(aim), melee: true };
     for (const f of this.foes) {
       if (f.dead) continue;
-      const hc = f.boss ? this.bossPick(f, p => inArc(p.x, p.y, p.r)) : f.k === 'mech' ? { x: f.x, y: f.y - 70, r: 56 } : { x: f.x, y: f.y, r: f.r + 4 };
+      const hc = f.boss ? this.bossPick(f, p => inArc(p.x, p.y, p.r)) : f.k === 'mech' ? { x: f.x, y: f.y - 70, r: 56 } : f.k === 'trooper' ? this.hitC(f) : { x: f.x, y: f.y, r: f.r + 4 };
       if (!hc || !inArc(hc.x, hc.y, hc.r)) continue;
       // a mech is only soft from behind: the side you are on is the side you hit
       const hx = f.k === 'mech' ? f.x + sgn(P.x - f.x) * 40 : hc.x - Math.cos(aim) * hc.r * 0.5, hy = hc.y;
@@ -1183,13 +1210,13 @@ class Sim {
   // a beam: straight to the first wall, through every enemy (and target) on the way
   beam(w, x0, y0, aim) {
     const ex = x0 + Math.cos(aim) * w.range, ey = y0 + Math.sin(aim) * w.range, wall = this.ray(x0, y0, ex, ey);
-    const x1 = wall ? wall.x : ex, y1 = wall ? wall.y : ey, hit = { dmg: w.dmg, vx: Math.cos(aim), vy: Math.sin(aim) };
+    const x1 = wall ? wall.x : ex, y1 = wall ? wall.y : ey, hit = { dmg: w.dmg, vx: Math.cos(aim), vy: Math.sin(aim), beam: true };
     for (const f of this.foes) {
       if (f.dead) continue;
       // (a beam goes through a boss's armour and on into whatever is behind it: every part it crosses, weak ones counting)
       let hc = null, t = null;
       if (f.boss) { for (const p of this.bossParts(f)) { const q = segCircle(x0, y0, x1, y1, p.x, p.y, p.r); if (q !== null && (!hc || (p.weak && !hc.weak) || (p.weak === hc.weak && q < t))) { hc = p; t = q; } } }
-      else { hc = { x: f.x, y: f.y - (f.k === 'mech' ? 55 : 0), r: f.k === 'mech' ? 56 : f.r + 3 }; t = segCircle(x0, y0, x1, y1, hc.x, hc.y, hc.r); }
+      else { hc = this.hitC(f); t = segCircle(x0, y0, x1, y1, hc.x, hc.y, hc.r); }
       if (t !== null && t !== undefined && t !== false) this.shoot(f, f.boss ? Object.assign({}, hit, { part: hc }) : hit, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
     }
     for (const it of this.items) if (it.k === 'lever' && it.shot && !it.on && segCircle(x0, y0, x1, y1, it.x, it.y, 26) !== null) this.pull(it, true);
@@ -1208,7 +1235,7 @@ class Sim {
       let hf = null, ht = 2, hp = null;
       for (const f of this.foes) {
         if (f.dead) continue;
-        for (const hc of f.boss ? this.bossParts(f) : [{ x: f.x, y: f.y - (f.k === 'mech' ? 55 : 0), r: f.k === 'mech' ? 56 : f.r + 3 }]) {
+        for (const hc of f.boss ? this.bossParts(f) : [this.hitC(f)]) {
           const t = segCircle(b.x, b.y, ex, ey, hc.x, hc.y, hc.r + (b.rocket ? 30 : 0));   // (rockets have a proximity fuse)
           if (t !== null && t < ht) { ht = t; hf = f; hp = f.boss ? hc : null; }
         }
@@ -1247,6 +1274,12 @@ class Sim {
       // armoured from the front: only the power core on its back takes damage
       if (sgn(hx - f.x) !== -f.face) { this.emit('ping', { x: hx, y: hy, a: Math.atan2(-b.vy, -b.vx) }); return; }
     }
+    // a riot shield takes shots from the front until it breaks
+    if (f.k === 'trooper' && f.shield > 0 && !b.melee && !b.beam && !b.blast && sgn(b.vx) === -f.face) {
+      f.shield -= b.dmg; f.aw = Math.max(f.aw || 0, 1.25); f.sflash = 0.1;
+      if (f.shield <= 0) this.emit('shieldbreak', { x: hx, y: hy, face: f.face }); else this.emit('ping', { x: hx, y: hy, a: Math.atan2(-b.vy, -b.vx) });
+      return;
+    }
     f.hp -= b.dmg; f.flash = 0.1;
     this.emit('hit', { x: hx, y: hy, foe: f.k, a: Math.atan2(b.vy, b.vx) });
     if (f.hp <= 0) this.kill(f);
@@ -1257,10 +1290,10 @@ class Sim {
     b.life = 0; const R = b.rocket, P = this.P;
     for (const f of this.foes) {
       // (on a boss the blast lands on whichever part it went off nearest: you still have to aim it)
-      if (f.dead) continue; let hc = f.boss ? null : { x: f.x, y: f.y - (f.k === 'mech' ? 60 : 0), r: f.k === 'mech' ? 56 : f.r };
+      if (f.dead) continue; let hc = f.boss ? null : f.k === 'trooper' ? this.hitC(f) : { x: f.x, y: f.y - (f.k === 'mech' ? 60 : 0), r: f.k === 'mech' ? 56 : f.r };
       if (f.boss) for (const p of this.bossParts(f)) if (!hc || Math.hypot(p.x - x, p.y - y) - p.r < Math.hypot(hc.x - x, hc.y - y) - hc.r) hc = p;
       if (!hc) continue; const d = Math.hypot(hc.x - x, hc.y - y); if (d > R + hc.r) continue;
-      const k = 1 - Math.max(0, d - hc.r) / R, hit = { dmg: b.dmg * (0.4 + 0.6 * k), vx: hc.x - x, vy: hc.y - y, part: f.boss ? hc : null };
+      const k = 1 - Math.max(0, d - hc.r) / R, hit = { dmg: b.dmg * (0.4 + 0.6 * k), vx: hc.x - x, vy: hc.y - y, part: f.boss ? hc : null, blast: true };
       // (a blast gets round a mech's armour: hit it on its soft side)
       this.shoot(f, hit, f.k === 'mech' ? f.x - f.face * 40 : hc.x, hc.y);
     }
@@ -1273,11 +1306,13 @@ class Sim {
   }
   kill(f, how) {
     if (f.dead) return; f.dead = true; this.stats.kills++;
-    this.emit('kill', { x: f.x, y: f.y - (f.k === 'mech' ? 50 : 0), foe: f.k, how });
+    this.emit('kill', { x: f.x, y: f.y - (f.k === 'mech' ? 50 : f.k === 'trooper' ? 36 : 0), foe: f.k, how, arm: f.arm });
     // scrap pays: a few gears pop out
-    const n = f.k === 'mech' ? 10 : f.k === 'drone' ? 3 : 2;
+    const n = f.k === 'mech' ? 10 : f.k === 'trooper' ? 4 : f.k === 'drone' ? 3 : 2;
     for (let i = 0; i < n; i++) this.items.push({ k: 'gear', x: f.x + (i - (n - 1) / 2) * 22, y: f.y - (f.k === 'mech' ? 90 : 30) - (i % 2) * 18, got: false, ph: i, drop: true });
   }
+  // where a foe can be hit: a circle (a mech's is its chassis, a trooper's its body; the rest are round anyway)
+  hitC(f) { return f.k === 'mech' ? { x: f.x, y: f.y - 55, r: 56 } : f.k === 'trooper' ? { x: f.x, y: f.y - 36, r: 26 } : { x: f.x, y: f.y, r: f.r + 3 }; }
   /* ---------------- foes ---------------- */
   mkFoe(d) {
     const f = Object.assign({ hp: 2, r: 15, dead: false, flash: 0, t: 0, hx: d.x, hy: d.y, ph: (d.x * 0.01) % 6 }, d);
@@ -1289,6 +1324,7 @@ class Sim {
     if (d.k === 'bumper') { f.hp = 99; f.r = 30; f.vx = d.vx || 220; f.range = d.range || 300; f.hx = d.x; }
     if (d.k === 'swooper') { f.hp = 2; f.r = 16; f.st = 'hang'; f.tt = 0; f.vx = 0; f.vy = 0; }
     if (d.boss) this.bossInit(f);
+    if (d.k === 'trooper') { const A = TROOP[d.arm]; f.hp = A.hp; f.r = 20; f.shield = A.shield || 0; f.dir = -1; f.face = -1; f.st = 'idle'; f.cd = 0.6 + (d.x % 5) / 10; f.tt = 0; f.aim = Math.PI; f.shots = 0; f.fl = 0; f.sflash = 0; f.walk = 0; f.g = this.attach(d.x, d.y); }
     if (d.k === 'mech') { f.hp = 8; f.r = 40; f.st = 'walk'; f.face = d.face || -1; f.behind = 0; f.tt = 0; f.g = this.attach(d.x, d.y); f.bx = f.x; f.by = f.y; f.swing = 0; }
     if (f.g) { const fr = this.frame(f.g); f.x = fr.px; f.y = fr.py; f.nx = fr.nx; f.ny = fr.ny; }
     return f;
@@ -1315,8 +1351,8 @@ class Sim {
     const range = K.range * this.seen * (sneak ? 0.42 : 1) * (f.aw > 0.3 ? 1.35 : 1);
     let see = 0;
     if (d < range) {
-      // in front? (bats, hoppers and drones look all round; a turret looks along its barrel; beetles and mechs the way they walk)
-      const face = f.k === 'mech' ? f.face : f.k === 'beetle' || f.k === 'roller' ? (f.wdir || f.dir || 1) : 0;
+      // in front? (bats, hoppers and drones look all round; a turret looks along its barrel; beetles, mechs and troopers the way they walk)
+      const face = f.k === 'mech' || f.k === 'trooper' ? f.face : f.k === 'beetle' || f.k === 'roller' ? (f.wdir || f.dir || 1) : 0;
       const front = face ? sgn(dx) === face || Math.abs(dx) < 50 : f.k === 'turret' ? Math.cos(angDiff(f.aim, Math.atan2(dy, dx))) > (f.aw > 0.3 ? -0.2 : 0.55) : true;
       if (front && !this.ray(f.x, f.y - 12, P.x, P.y - 20)) see = 1 - d / range;
     }
@@ -1348,6 +1384,7 @@ class Sim {
       else if (f.k === 'roller') this.roller(f, hb);
       else if (f.k === 'swooper') this.swooper(f, hb);
       else if (f.k === 'mech') this.mech(f, hb);
+      else if (f.k === 'trooper') this.trooper(f, hb);
       else if (f.k === 'bumper') this.bumper(f, hb);
       else if (f.boss) this.bossStep(f, hb);
     }
@@ -1505,6 +1542,58 @@ class Sim {
     if (Math.hypot(hb.x - nx, hb.y - ny) < hb.r) {
       if (!P.g && P.vy > 0 && P.y < by0 + 10) { this.bounce(980); P.vy = Math.min(P.vy, -760); this.emit('clang', { x: P.x, y: by0 }); }
       else this.hurt(1, f.x, 'mech');
+    }
+  }
+  // a scrap trooper: patrols like a beetle until it spots you, then turns to face you, keeps to the distance it likes,
+  // lines up (the warning) and fires. Stomp it from above; slide through the light ones; a shield only covers the front.
+  trooper(f, hb) {
+    const P = this.P, A = TROOP[f.arm], aw = f.aw || 0, dx = P.x - f.x, play = this.state === 'play';
+    f.fl -= DT; f.sflash -= DT;
+    if (f.g) {
+      const fr0 = this.frame(f.g), tx = sgn(fr0.tx) || 1; let move = 0;
+      if (aw >= 1) {
+        // turning round takes a moment (long for one lugging a shield): get behind it and you have time
+        if (sgn(dx) && sgn(dx) !== f.face && f.st !== 'fire') { f.behind = (f.behind || 0) + DT; if (f.behind > A.turn) { f.face = sgn(dx); f.behind = 0; f.st = 'idle'; } } else f.behind = 0;
+        const d = Math.abs(dx), far = Math.abs(f.x - f.hx) > f.range * 2.5 + 200 && sgn(f.x - f.hx) === f.face;
+        if (f.st === 'idle' && !far) move = d > A.keep + 60 ? f.face * (A.rush || A.walk * 1.5) : d < A.keep - 80 && !A.rush ? -f.face * A.walk : 0;
+      } else if (aw > 0.3) f.face = sgn(f.lx - f.x) || f.face;
+      else {
+        move = (sgn(f.dir * tx) || 1) * A.walk;
+        if (Math.abs(fr0.px - f.hx) > f.range && sgn(fr0.px - f.hx) === sgn(move)) { f.dir = -f.dir; move = -move; }
+        f.face = sgn(move) || f.face;
+      }
+      if (move) { const r = this.follow(f.g, sgn(move) * tx * Math.abs(move) * DT, 0.5, null); if (r) { f.dir = -f.dir; if (aw < 1) f.face = -f.face; } f.walk += Math.abs(move) * DT; }
+      const fr = this.frame(f.g); f.x = fr.px; f.y = fr.py;
+    }
+    // the gun: from the shoulder toward you
+    const sx = f.x + f.face * 6, sy = f.y - 46, want = Math.atan2(P.y - 30 - sy, P.x - sx), d = Math.hypot(P.x - sx, P.y - 30 - sy);
+    const clear = () => play && d < A.reach && sgn(dx) === f.face && !this.ray(sx, sy, P.x, P.y - 30);
+    if (f.st === 'idle') {
+      f.aim += angDiff(f.aim, aw > 0.3 ? want : f.face > 0 ? 0.15 : Math.PI - 0.15) * Math.min(1, DT * 4);
+      f.cd -= DT;
+      if (aw >= 1 && f.cd <= 0 && clear()) { f.st = 'aim'; f.tt = A.aimT; this.emit('track', { x: f.x, y: f.y - 46 }); }
+    } else if (f.st === 'aim') {
+      f.aim += angDiff(f.aim, want) * Math.min(1, DT * (A.sight ? 4 : 8)); f.tt -= DT;
+      if (aw < 0.9 || !clear()) { f.st = 'idle'; f.cd = 0.5; }
+      else if (f.tt <= 0) { f.st = 'fire'; f.shots = A.shots; f.tt = 0; }
+    } else if (f.st === 'fire') {
+      if ((f.tt -= DT) <= 0) {
+        f.tt = A.gap || 0; f.shots--; f.fl = 0.07;
+        const mx = sx + Math.cos(f.aim) * 30, my = sy + Math.sin(f.aim) * 30;
+        for (let i = 0; i < (A.pellets || 1); i++) {
+          const a = f.aim + (A.pellets ? (i / (A.pellets - 1) - 0.5) * A.spread : (this.rnd() - 0.5) * 2 * A.spread);
+          this.bolts.push({ x: mx, y: my, vx: Math.cos(a) * A.speed, vy: Math.sin(a) * A.speed, life: A.life, px: mx, py: my, troop: f.arm });
+        }
+        this.emit('laser', { x: mx, y: my, a: f.aim, troop: f.arm });
+        if (f.shots <= 0) { f.st = 'idle'; f.cd = A.cd + this.rnd() * 0.4; }
+      }
+    }
+    if (!play) return;
+    const hc = this.hitC(f);
+    if (Math.hypot(hb.x - hc.x, hb.y - hc.y) < hb.r + hc.r - 4) {
+      if (this.stomps(f, f.y - 62)) { f.hp -= 2; f.flash = 0.1; this.emit('hit', { x: f.x, y: f.y - 70, foe: f.k, a: Math.PI / 2 }); if (f.hp <= 0) this.kill(f, 'stomp'); else f.aw = 1.25; this.bounce(); }
+      else if (P.g && P.mode === 'slide' && Math.abs(P.gs) > 150 && (f.arm === 'gun' || f.arm === 'rifle')) this.kill(f, 'slide');
+      else this.hurt(1, f.x, 'trooper');
     }
   }
   /* ---------------- the world: pickups, hazards, checkpoints, the door ---------------- */
@@ -1712,17 +1801,29 @@ function segCircle(x0, y0, x1, y1, cx, cy, r) {
 
 /* ---------------- the level registry (js/levels.js fills it) ---------------- */
 const ZONES = [], LEVELS = [];
+// from the Scrapyard on, about half the beetles' patrols are walked by scrap troopers instead (and, from the Harbor on,
+// where beetles get rare, half the hoppers' spots too): gunners first, riot shields from the Assembly Line, marksmen
+// from the Labs, brutes after that. Whatever a level adds by hand with b.trooper() stays as it is.
+function arm(b, zi, li) {
+  if (zi < 1) return;
+  const kinds = TROOP_ARMS.slice(0, Math.min(TROOP_ARMS.length, zi)); let n = 0;
+  b.foes.forEach((f, i) => {
+    if (!(f.k === 'beetle' || (f.k === 'hopper' && zi >= 6))) return;
+    const k = li + n++; if (k % 2) return;
+    b.foes[i] = { k: 'trooper', arm: kinds[(k >> 1) % kinds.length], x: f.x, y: f.y, range: f.range || 160 };
+  });
+}
 function zone(meta, levels) {
   const z = Object.assign({ levels: [] }, meta); z.i = ZONES.length; ZONES.push(z);
   for (const l of levels) {
     // (a level can be set somewhere else than its chapter: l.theme)
     const lv = Object.assign({}, l); lv.zone = z.i; lv.theme = l.theme || z.theme; lv.i = LEVELS.length; lv.n = z.levels.length + 1; lv.id = l.id;
-    lv.build = () => { const b = new Builder(); b.theme = lv.theme; l.build(b); return b.finish(); };
+    lv.build = () => { const b = new Builder(); b.theme = lv.theme; l.build(b); arm(b, z.i, lv.i); return b.finish(); };
     z.levels.push(lv); LEVELS.push(lv);
   }
 }
 
 const HUB = { id: 'hub', name: 'Rusty Town', theme: 'meadow', zone: -1, hub: true, build: null };
 function hub(def) { HUB.build = () => { const b = new Builder(); def(b); return b.finish(); }; }
-root.RustyPants = { DT, PH, clamp, sgn, mulberry, segCircle, WEAPONS, GUNS, UPGRADES, PANTS, LOOKS, Builder, compile, Sim, pistonY, laserOn, angDiff, ZONES, LEVELS, zone, HUB, hub };
+root.RustyPants = { DT, PH, clamp, sgn, mulberry, segCircle, WEAPONS, GUNS, TROOP, UPGRADES, PANTS, LOOKS, Builder, compile, Sim, pistonY, laserOn, angDiff, ZONES, LEVELS, zone, HUB, hub };
 })(typeof window !== 'undefined' ? window : globalThis);

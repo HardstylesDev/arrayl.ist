@@ -260,11 +260,12 @@ const ED = {
   turret:    ['turret', 'a turret', b => b.turret(-100)],
   roller:    ['roller', 'a spiked Roller', b => b.roller(-150, 160)],
   mech:      ['mech', 'a mech and its gate', b => RustyPants.pieces.arena(b, 900)],
+  trooper:   ['trooper gun', 'a Scrap Trooper (gun, shield, rifle or brute)', (b, a) => b.trooper(-150, a[0] || 'gun', 140)],
   sign:      ['sign Hello there!', 'a sign', (b, a) => b.sign(-60, -190, a.join(' ').slice(0, 120) || '…')],
 };
 const ED_GROUPS = [['Ground', ['flat', 'up', 'down', 'gap', 'slope', 'hill', 'ice', 'pipe', 'pool', 'slag']], ['Parkour', ['chimney', 'ledges', 'steps', 'springup', 'platform', 'spring', 'crumble', 'elevator', 'ferry']],
   ['Swinging', ['ropes', 'chains', 'ropeclimb', 'hookdip', 'dashdip']], ['Puzzles', ['levergate', 'timed', 'tower', 'bridge', 'twolevers', 'lift', 'key', 'combo', 'flood', 'lanterns', 'gust']],
-  ['Things', ['gears', 'checkpoint', 'blueprint', 'beetle', 'drone', 'hopper', 'swooper', 'turret', 'roller', 'mech', 'sign']]];
+  ['Things', ['gears', 'checkpoint', 'blueprint', 'beetle', 'drone', 'hopper', 'swooper', 'turret', 'roller', 'mech', 'trooper', 'sign']]];
 const ED_SAMPLE = `name My First Level
 theme meadow
 flat 400 3

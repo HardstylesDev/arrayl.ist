@@ -6,9 +6,11 @@ const cvs = $('#game'), CTX0 = cvs.getContext('2d');
 let ctx = CTX0;
 function drawInto(g, fn) { const was = ctx; ctx = g; try { fn(); } finally { ctx = was; } }
 let W = 0, H = 0, DPR = 1;
+// on a machine that cannot keep up, frame() steps the resolution down (DPR_DROP); picking a quality starts again
+const DPR_AUTO = { drop: 0, q: null, n: 0, slow: 0 };
 function resize() {
-  const q = PR().quality;
-  DPR = Math.min(window.devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1);
+  const q = PR().quality; if (DPR_AUTO.q !== q) { DPR_AUTO.q = q; DPR_AUTO.drop = 0; }
+  DPR = Math.max(1, Math.min(window.devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1) - DPR_AUTO.drop);
   W = window.innerWidth; H = window.innerHeight;
   cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
   dropCaches();
@@ -1416,6 +1418,28 @@ function drawGun(g, w, flash) {
     g.fillStyle = '#2a2632'; g.fillRect(2, 4, 5, 9); g.strokeRect(2, 4, 5, 9); g.fillRect(12, 4, 4, 7); g.strokeRect(12, 4, 4, 7);
     g.fillStyle = '#c8302a'; g.beginPath(); g.moveTo(37, -4); g.quadraticCurveTo(46, 0, 37, 4); g.closePath(); g.fill(); g.stroke();
     if (flash) { g.fillStyle = 'rgba(255,200,120,.8)'; g.beginPath(); g.arc(-18, 0, 9, 0, TAU); g.fill(); }
+  } else if (w === 'revolver') {
+    // a long barrel over a fat cylinder; while it reloads the cylinder swings out to the side
+    const P = G.sim && G.sim.P, rl = P && P.reloadT && P.reloadT.revolver > 0 && P.gun === 'revolver';
+    g.fillStyle = '#6a3e22'; g.beginPath(); g.moveTo(-1, 1); g.lineTo(5, 1); g.quadraticCurveTo(4, 8, 1, 12); g.lineTo(-5, 11); g.quadraticCurveTo(-2, 6, -1, 1); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#b8b4c4'; g.fillRect(-2, -5, 8, 6); g.strokeRect(-2, -5, 8, 6);
+    g.fillStyle = '#9a96a8'; g.fillRect(6, -4.5, 19, 3.5); g.strokeRect(6, -4.5, 19, 3.5);
+    g.fillStyle = '#3a3448'; g.fillRect(22, -7, 2.5, 3);
+    if (rl) { g.fillStyle = '#c8c4d4'; roundRect(g, 4, 2, 9, 7, 2); g.fill(); g.stroke(); g.fillStyle = '#ffd23f'; g.fillRect(6, 4, 2, 3); g.fillRect(9.5, 4, 2, 3); }
+    else { g.fillStyle = '#c8c4d4'; roundRect(g, 4, -6, 9, 8, 2.5); g.fill(); g.stroke(); g.strokeStyle = 'rgba(28,18,38,.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(4.5, -3.5); g.lineTo(12.5, -3.5); g.moveTo(4.5, -0.5); g.lineTo(12.5, -0.5); g.stroke(); g.strokeStyle = INK; g.lineWidth = 2; }
+    g.beginPath(); g.moveTo(3, 1); g.quadraticCurveTo(6, 6, 9, 2); g.stroke();
+    if (flash) muzzle(g, 25, 1);
+  } else if (w === 'repeater') {
+    // a lever-action carbine: wooden stock and fore-end, octagon barrel, and a lever loop that drops to cycle each round
+    const P = G.sim && G.sim.P, W = WEAPONS.repeater, cyc = P && P.gun === 'repeater' && P.cool > 0 ? Math.sin(clamp(1 - P.cool / W.rate, 0, 1) * Math.PI) : 0;
+    g.fillStyle = '#8a4e26'; g.beginPath(); g.moveTo(-16, -3); g.lineTo(-1, -4); g.lineTo(-1, 2); g.lineTo(-15, 7); g.quadraticCurveTo(-18, 2, -16, -3); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#c8a040'; roundRect(g, -1, -5, 11, 8, 1.5); g.fill(); g.stroke();
+    g.fillStyle = '#4a4458'; g.fillRect(10, -4.5, 32, 3.5); g.strokeRect(10, -4.5, 32, 3.5);
+    g.fillStyle = '#8a4e26'; g.fillRect(10, -1, 15, 3.5); g.strokeRect(10, -1, 15, 3.5);
+    g.fillStyle = '#2a2632'; g.fillRect(38, -7, 2, 2.5);
+    g.save(); g.translate(2, 3); g.rotate(cyc * 0.9);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 5); g.quadraticCurveTo(1, 9, 6, 8); g.quadraticCurveTo(9, 6, 7, 0); g.stroke(); g.restore();
+    if (flash) muzzle(g, 42, 1.3);
   } else if (w === 'deagle') {
     g.fillStyle = '#d8d6e0'; roundRect(g, -2, -5, 24, 8, 2); g.fill(); g.stroke();
     g.fillStyle = '#9a96a8'; g.fillRect(2, -3, 18, 2);
@@ -1441,6 +1465,96 @@ function muzzle(g, x, s) {
   g.restore();
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+
+/* ---------------- scrap troopers: robots your size, dressed for where they work (drawn from the feet up) ---------------- */
+// plating and trim per place, and what they wear on their heads
+const TROOP_DRESS = {
+  meadow: ['#c8a46a', '#7a5a2a', 'straw'], autumn: ['#b8743a', '#5a3418', 'straw'], blossom: ['#e8b8c8', '#8a4a60', 'straw'],
+  yard: ['#a8643a', '#4a2a1a', 'goggles'], desert: ['#c89a5a', '#5a3a1a', 'goggles'],
+  factory: ['#d8a032', '#4a3418', 'hardhat'], mine: ['#9a8a6a', '#3a3020', 'lamp'], magma: ['#6a5a5a', '#2a1a1a', 'hardhat'],
+  lab: ['#e8eef4', '#4a6a8a', 'visor'], city: ['#4a4a6a', '#1a1a2a', 'visor'],
+  cave: ['#6a5a8a', '#2a2040', 'lamp'], abyss: ['#3a6a7a', '#12303a', 'dive'], temple: ['#6a8a6a', '#2a3a2a', 'dive'],
+  winter: ['#c8d8e8', '#4a5a7a', 'beanie'], harbor: ['#e8c83a', '#3a3a2a', 'souwester'], sky: ['#c8d8f0', '#5a6a8a', 'aviator'],
+  forest: ['#5a6a3a', '#22281a', 'hood'], castle: ['#9a9aa8', '#3a3a48', 'helm'], manor: ['#7a6a8a', '#2a1a3a', 'hood'],
+  carnival: ['#e84a5a', '#ffd23f', 'visor'], nightdesert: ['#a8784a', '#3a2418', 'straw'],
+};
+function drawTrooper(g, f, t, th) {
+  const A = RustyPants.TROOP[f.arm], D = TROOP_DRESS[th] || TROOP_DRESS.yard, fl = f.flash > 0, body = fl ? '#ffffff' : D[0], trim = fl ? '#ffffff' : D[1];
+  const aw = f.aw || 0, eye = f.st === 'aim' ? (Math.sin(t * 40) > 0 ? '#ff3a3a' : '#ffd0d0') : aw >= 1 ? '#ff3a3a' : aw > 0.3 ? '#ffd23f' : '#7ff6ff';
+  const big = f.arm === 'brute' ? 1.15 : 1, step = Math.sin(f.walk * 0.06), face = f.face || 1;
+  g.save(); g.scale(face * big, big);
+  g.strokeStyle = INK; g.lineWidth = 2.5; g.lineJoin = 'round'; g.lineCap = 'round';
+  // legs (piston shins) and boots
+  for (const s of [-1, 1]) {
+    const k = s * step * 7;
+    g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.moveTo(s * 5, -28); g.lineTo(s * 5 + k * 0.6, -14); g.lineTo(s * 4 + k, -3); g.stroke();
+    g.strokeStyle = '#6a6478'; g.lineWidth = 3; g.stroke();
+    g.strokeStyle = INK; g.lineWidth = 2.5; g.fillStyle = trim; roundRect(g, s * 4 + k - 6, -5, 12, 5, 2); g.fill(); g.stroke();
+  }
+  // the body: a boxy torso with a chest plate and a glowing core
+  g.fillStyle = body; roundRect(g, -13, -58, 26, 32, 6); g.fill(); g.stroke();
+  g.fillStyle = trim; roundRect(g, -9, -52, 18, 9, 3); g.fill();
+  g.fillStyle = f.arm === 'shield' && f.shield <= 0 ? '#ff6a2e' : eye; g.beginPath(); g.arc(0, -36, 3.2, 0, TAU); g.fill(); g.stroke();
+  // the head: a rounded can with a visor slot and one eye
+  g.fillStyle = INK; g.fillRect(-3, -62, 6, 5);
+  g.fillStyle = body; roundRect(g, -11, -80, 22, 19, 6); g.fill(); g.stroke();
+  g.fillStyle = '#1c1226'; roundRect(g, -2, -75, 13, 7, 3); g.fill();
+  g.fillStyle = eye; g.beginPath(); g.arc(5 + (f.st === 'aim' ? 1 : 0), -71.5, 2.6, 0, TAU); g.fill();
+  if (aw >= 1) { g.globalAlpha = 0.35; g.beginPath(); g.arc(5, -71.5, 6, 0, TAU); g.fill(); g.globalAlpha = 1; }
+  trooperHat(g, D[2], trim, body, t);
+  // the back arm, then the gun arm (toward the aim)
+  g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); g.moveTo(-8, -52); g.lineTo(-12, -40); g.lineTo(-10, -30); g.stroke();
+  const a = face > 0 ? f.aim : Math.PI - f.aim, sx = 6 / big, sy = -46 / big;
+  g.save(); g.translate(sx, sy); g.rotate(a);
+  g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.moveTo(0, 0); g.lineTo(13, 0); g.stroke(); g.strokeStyle = body; g.lineWidth = 3; g.stroke(); g.strokeStyle = INK; g.lineWidth = 2;
+  g.translate(13, 0); if (Math.cos(a) < 0) g.scale(1, -1); drawGun(g, A.gun, f.fl > 0); g.restore();
+  // a riot shield held out in front: it cracks as it soaks up shots, and is gone once it breaks
+  if (f.arm === 'shield' && f.shield > 0) {
+    const hurt = 1 - f.shield / A.shield, sf = f.sflash > 0;
+    g.fillStyle = sf ? '#ffffff' : 'rgba(170,190,215,.92)'; g.lineWidth = 3; roundRect(g, 15, -74, 9, 66, 4); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(60,40,80,.35)'; g.fillRect(17, -66, 5, 16);
+    g.fillStyle = '#ffd23f'; g.fillRect(16.5, -24, 6, 4); g.fillRect(16.5, -16, 6, 4);
+    if (hurt > 0.25) { g.strokeStyle = INK; g.lineWidth = 1.4; g.beginPath(); g.moveTo(16, -54); g.lineTo(20, -46); g.lineTo(18, -38); g.lineTo(23, -30); if (hurt > 0.6) { g.moveTo(23, -66); g.lineTo(19, -58); g.lineTo(22, -50); g.moveTo(16, -32); g.lineTo(21, -24); } g.stroke(); }
+  }
+  g.restore();
+}
+function trooperHat(g, k, trim, body, t) {
+  g.strokeStyle = INK; g.lineWidth = 2.5;
+  if (k === 'straw') {
+    g.fillStyle = '#f0d27a'; g.beginPath(); g.ellipse(0, -80, 19, 4, 0, 0, TAU); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-9, -80); g.quadraticCurveTo(-8, -92, 0, -92); g.quadraticCurveTo(8, -92, 9, -80); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#c8302a'; g.fillRect(-9, -84, 18, 3);
+  } else if (k === 'hardhat' || k === 'lamp') {
+    g.fillStyle = k === 'lamp' ? '#6a6478' : '#ffd23f'; g.beginPath(); g.moveTo(-14, -79); g.lineTo(14, -79); g.quadraticCurveTo(12, -94, 0, -94); g.quadraticCurveTo(-12, -94, -12, -79); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(-1.5, -93, 3, 13);
+    if (k === 'lamp') { g.fillStyle = '#fff6b0'; g.beginPath(); g.arc(8, -86, 3.5, 0, TAU); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,246,176,.18)'; g.beginPath(); g.moveTo(10, -88); g.lineTo(60, -100); g.lineTo(60, -70); g.lineTo(10, -84); g.closePath(); g.fill(); }
+  } else if (k === 'goggles') {
+    g.fillStyle = '#3a2e48'; g.fillRect(-11, -79, 22, 4);
+    for (const x of [-4, 6]) { g.fillStyle = '#c87a3a'; g.beginPath(); g.arc(x, -79, 4.5, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#9ff0ff'; g.beginPath(); g.arc(x, -79, 2.2, 0, TAU); g.fill(); }
+    g.fillStyle = '#c8302a'; g.beginPath(); g.moveTo(-11, -64); g.lineTo(11, -64); g.lineTo(4, -58); g.lineTo(-11, -60); g.closePath(); g.fill(); g.stroke();
+  } else if (k === 'visor') {
+    g.fillStyle = 'rgba(80,220,255,.55)'; roundRect(g, -6, -77, 18, 9, 4); g.fill(); g.stroke();
+    g.fillStyle = trim; g.fillRect(-11, -83, 22, 4); g.strokeRect(-11, -83, 22, 4);
+  } else if (k === 'dive') {
+    g.fillStyle = 'rgba(160,230,255,.25)'; g.beginPath(); g.arc(0, -71, 15, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = '#c8a040'; g.fillRect(-12, -60, 24, 3); g.strokeRect(-12, -60, 24, 3);
+    g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(-6, -78, 3, 0, TAU); g.fill();
+  } else if (k === 'beanie') {
+    g.fillStyle = '#c8302a'; g.beginPath(); g.moveTo(-11, -78); g.quadraticCurveTo(-11, -92, 0, -92); g.quadraticCurveTo(11, -92, 11, -78); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#f4f4f4'; g.fillRect(-12, -80, 24, 4); g.strokeRect(-12, -80, 24, 4); g.beginPath(); g.arc(0, -94, 4, 0, TAU); g.fill(); g.stroke();
+  } else if (k === 'souwester') {
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(-16, -77); g.quadraticCurveTo(-12, -94, 2, -92); g.quadraticCurveTo(12, -90, 14, -80); g.lineTo(20, -74); g.closePath(); g.fill(); g.stroke();
+  } else if (k === 'aviator') {
+    g.fillStyle = '#7a4a2a'; g.beginPath(); g.moveTo(-12, -74); g.quadraticCurveTo(-12, -90, 0, -90); g.quadraticCurveTo(12, -90, 12, -77); g.lineTo(-12, -77); g.closePath(); g.fill(); g.stroke();
+    for (const x of [-3, 6]) { g.fillStyle = '#3a3448'; g.beginPath(); g.arc(x, -84, 3.6, 0, TAU); g.fill(); g.stroke(); }
+    g.strokeStyle = '#f4f4f4'; g.lineWidth = 3; g.beginPath(); g.moveTo(-12, -66); g.quadraticCurveTo(-22, -62 + Math.sin(t * 8) * 3, -30, -66); g.stroke();
+  } else if (k === 'hood') {
+    g.fillStyle = '#2a3a1a'; g.beginPath(); g.moveTo(-14, -60); g.quadraticCurveTo(-16, -96, 4, -94); g.quadraticCurveTo(16, -92, 14, -74); g.lineTo(12, -78); g.quadraticCurveTo(10, -86, 0, -86); g.quadraticCurveTo(-10, -84, -10, -62); g.closePath(); g.fill(); g.stroke();
+  } else if (k === 'helm') {
+    g.fillStyle = '#b8b8c8'; roundRect(g, -12, -84, 24, 24, 7); g.fill(); g.stroke();
+    g.fillStyle = '#1c1226'; g.fillRect(-2, -75, 14, 3); g.fillStyle = '#c8302a'; g.beginPath(); g.moveTo(-2, -84); g.quadraticCurveTo(-14, -100, -22, -88); g.quadraticCurveTo(-12, -92, -6, -84); g.closePath(); g.fill(); g.stroke();
+  }
+}
 
 /* ---------------- foes ---------------- */
 function drawBeetle(g, f, t) {

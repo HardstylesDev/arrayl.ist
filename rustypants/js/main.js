@@ -264,6 +264,11 @@ function frame(now) {
   const dt = (now - lastT) / 1000; lastT = now;
   if (G.gallery) { G.t += 1 / 60; drawGallery(); return; }
   const dtc = dt > 0 && dt < 0.25 ? dt : 0.016; G.frameDt = dtc;
+  // most frames in the last 3 s of play came in under 48 fps: draw fewer pixels (a step of 0.25x, down to 1x)
+  if (G.mode === 'play' && !G.paused && dtc === dt && DPR > 1) {
+    const A = DPR_AUTO; A.n++; if (dt > 1 / 48) A.slow++;
+    if (A.n >= 180) { if (A.slow > 120) { A.drop += 0.25; resize(); } A.n = A.slow = 0; }
+  }
   const w0 = performance.now();
   if (!(G.mode === 'play' && !G.paused)) padMenu(dtc);
   update(dtc);

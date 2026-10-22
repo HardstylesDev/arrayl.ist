@@ -6,7 +6,7 @@
 const ACH_KEY = 'arrayl.ist:rustypants:ach:v1';
 const ACH_C0 = () => ({ time: 0, jumps: 0, walljumps: 0, dist: 0, top: 0, kills: 0, stomps: 0, slides: 0, deaths: 0, falls: 0, hurts: 0,
   rockets: 0, rjumps: 0, gears: 0, cogs: 0, bosses: 0, nohits: 0, ropes: 0, grapples: 0, dashes: 0, pods: 0, dunks: 0, lava: 0, poor: 0,
-  crits: 0, runes: 0, crystals: 0, swaps: 0, shots: {}, wkills: {}, clears: 0 });
+  crits: 0, runes: 0, crystals: 0, swaps: 0, shields: 0, shots: {}, wkills: {}, clears: 0 });
 let ACH = { got: {}, f: {}, c: ACH_C0() };
 function achLoad() {
   try {
@@ -105,10 +105,13 @@ const ACHS = [
   { sec: 'Weapons', id: 'minigun', icon: '🌀', name: 'Spin Doctor', desc: 'Scrap 100 foes with the Minigun.', goal: () => 100, val: () => wk('minigun') },
   { sec: 'Weapons', id: 'melee', icon: '🔪', name: 'Cutting Remarks', desc: 'Scrap 50 foes with a blade.', goal: () => 50, val: () => MELEE.reduce((a, w) => a + wk(w), 0) },
   { sec: 'Weapons', id: 'deagle', icon: '🦅', name: 'Eagle Eye', desc: 'Scrap 50 foes with the Desert Eagle.', goal: () => 50, val: () => wk('deagle') },
+  { sec: 'Weapons', id: 'revolver', icon: '🤠', name: 'Fastest Gun in the West', desc: 'Scrap 50 foes with the Six-Shooter.', goal: () => 50, val: () => wk('revolver') },
+  { sec: 'Weapons', id: 'repeater', icon: '🐴', name: 'Kicks Like a Mule', desc: 'Scrap 50 foes with the Lever Repeater.', goal: () => 50, val: () => wk('repeater') },
   { sec: 'Weapons', id: 'shotgun', icon: '🌰', name: 'Scatterbrained', desc: 'Scrap 50 foes with the Scattergun.', goal: () => 50, val: () => wk('shotgun') },
   { sec: 'Weapons', id: 'laser', icon: '🔦', name: 'Lasered Focus', desc: 'Scrap 50 foes with the Laser Rifle.', goal: () => 50, val: () => wk('laser') },
   { sec: 'Weapons', id: 'uzi', icon: '🌧️', name: 'Spray and Pray', desc: 'Scrap 100 foes with the Uzi.', goal: () => 100, val: () => wk('uzi') },
   { sec: 'Weapons', id: 'overkill', icon: '🎆', name: 'Overkill', desc: 'Scrap 3 foes with one rocket.', val: () => flag('overkill') },
+  { sec: 'Weapons', id: 'riot', icon: '🛡️', name: 'Riot Control', desc: 'Break 10 riot shields.', goal: () => 10, val: () => achC.shields || 0 },
   { sec: 'Weapons', id: 'swap500', icon: '🔀', name: 'Indecisive', desc: 'Switch weapons 500 times.', goal: () => 500, val: () => achC.swaps },
 ];
 // one "no-hit" per boss: beat it without a single hit
@@ -174,6 +177,7 @@ function achEvents(s) {
       case 'grapple': achC.grapples++; break;
       case 'dash': achC.dashes++; break;
       case 'swap': achC.swaps++; break;
+      case 'shieldbreak': achC.shields = (achC.shields || 0) + 1; break;
       case 'hurt': run.hits++; achC.hurts++; if (e.why === 'molten') achC.lava++; break;
       case 'fall': run.hits++; achC.falls++; break;
       case 'die': achC.deaths++; break;
