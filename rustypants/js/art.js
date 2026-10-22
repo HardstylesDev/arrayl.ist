@@ -349,7 +349,7 @@ function layer(p, tw, base, painter, cam, seed) {
   ctx.drawImage(c.cv, x0, y0, (W + 2 * M) * k, (H + 2 * M) * k);
 }
 function drawSky(th, cam, t) {
-  const T = THEMES[th], g = ctx.createLinearGradient(0, 0, 0, H);
+  const T = wxSkyFor(th, THEMES[th]), g = ctx.createLinearGradient(0, 0, 0, H), noSun = wxNoSun(th);   // (the hour and the weather: js/weather.js)
   g.addColorStop(0, T.sky[0]); g.addColorStop(0.4, T.sky[1]); g.addColorStop(0.75, T.sky[2]); g.addColorStop(1, T.sky[3]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const sx = W * 0.72 - cam.x * 0.01 % W, sy = H * 0.42 - cam.y * 0.02;
@@ -357,14 +357,14 @@ function drawSky(th, cam, t) {
   ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
   if (th === 'yard') { ctx.fillStyle = T.sun; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(sx, sy, Math.min(W, H) * 0.09, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
     ctx.fillStyle = T.sky[2]; for (let i = 0; i < 4; i++) ctx.fillRect(sx - 200, sy + i * 14 - 6, 400, 3 + i); }
-  if (th === 'meadow') {
+  if (th === 'meadow' && !noSun) {
     // a sun with slowly turning rays, like the hub
     ctx.save(); ctx.translate(sx, sy); ctx.rotate(t * 0.04); ctx.fillStyle = 'rgba(255,255,230,.22)';
     for (let i = 0; i < 14; i++) { ctx.rotate(TAU / 14); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.max(W, H), -60); ctx.lineTo(Math.max(W, H), 60); ctx.fill(); }
     ctx.restore();
     ctx.fillStyle = '#fff3a0'; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(sx, sy, Math.min(W, H) * 0.07, 0, TAU); ctx.fill(); ctx.stroke();
   }
-  if (th === 'autumn' || th === 'winter') { ctx.fillStyle = T.sun; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.globalAlpha = th === 'winter' ? 0.85 : 1; ctx.beginPath(); ctx.arc(sx, sy + (th === 'autumn' ? 40 : 0), Math.min(W, H) * (th === 'autumn' ? 0.08 : 0.06), 0, TAU); ctx.fill(); if (th === 'autumn') ctx.stroke(); ctx.globalAlpha = 1; }
+  if ((th === 'autumn' || th === 'winter') && !noSun) { ctx.fillStyle = T.sun; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.globalAlpha = th === 'winter' ? 0.85 : 1; ctx.beginPath(); ctx.arc(sx, sy + (th === 'autumn' ? 40 : 0), Math.min(W, H) * (th === 'autumn' ? 0.08 : 0.06), 0, TAU); ctx.fill(); if (th === 'autumn') ctx.stroke(); ctx.globalAlpha = 1; }
   if (th === 'harbor' || th === 'sky') {
     // now and then a flash of lightning far away: a bright sky and a forked bolt
     const ph = (t + (th === 'sky' ? 3 : 0)) % 7.3, r = srnd(Math.floor((t + 3) / 7.3) * 13 + th.length);
@@ -396,6 +396,7 @@ function drawSky(th, cam, t) {
     ctx.fillStyle = 'rgba(255,160,60,.6)'; const r = srnd(5);
     for (let i = 0; i < 40; i++) { const x = (r() * W * 1.5 - cam.x * 0.08 + t * 10 * (r() - 0.3)) % W, y = H - ((r() * H + t * (20 + r() * 40)) % H); ctx.fillRect((x + W) % W, y, 2, 2); }
   }
+  wxSkyExtras(th, cam, t);
 }
 function drawBackdrop(th, cam, t) {
   const T = THEMES[th];
@@ -782,7 +783,7 @@ function cabin(x, y, t) {
 // weather in front of everything: leaves tumbling in autumn, snow in winter (screen space, drifting with the camera)
 function drawWeather(th, cam, t) {
   if (calm()) return;
-  if (th === 'meadow' || th === 'autumn') {   // fireflies blinking about
+  if ((th === 'meadow' || th === 'autumn') && wxFireflies(th)) {   // fireflies blinking about (after dark, when it is dry)
     const r = srnd(91); ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 18; i++) {
       const x = ((r() * W * 1.4 + Math.sin(t * 0.4 + i) * 60 - cam.x * cam.z * 0.6) % (W * 1.3) + W * 1.3) % (W * 1.3) - W * 0.15, y = H * (0.3 + r() * 0.55) + Math.sin(t * 0.9 + i * 2) * 30;

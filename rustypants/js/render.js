@@ -592,7 +592,7 @@ function gatherLights(s, t) {
 }
 function drawLighting(s, th, t) {
   if (PR().quality === 'low') return;
-  const lights = gatherLights(s, t), dark = Math.min(0.95, (DARK[th] || 0) + (s.boss && s.boss.dark ? s.boss.dark * 0.14 : 0)) * (1 - (G.lightning || 0) * 0.85), toS = (x, y) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
+  const lights = gatherLights(s, t), dark = Math.min(0.95, (DARK[th] || 0) + wxDark(th) + (s.boss && s.boss.dark ? s.boss.dark * 0.14 : 0)) * (1 - (G.lightning || 0) * 0.85), toS = (x, y) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
   if (dark > 0) {
     const k = 3, cw = Math.ceil(W / k), ch = Math.ceil(H / k);
     if (!LIGHT.c) { LIGHT.c = document.createElement('canvas'); LIGHT.g = LIGHT.c.getContext('2d'); }
@@ -985,6 +985,7 @@ function hubFade() {
 }
 function renderBack(s, th, T, t, shx, shy) {
   drawBackdrop(th, { x: cam.x, y: cam.y, z: cam.z }, t);
+  wxBackdrop(th, t);
   drawMist(th, t);
   ctx.save();
   ctx.translate(W / 2 + shx, H / 2 + shy); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
@@ -1017,6 +1018,7 @@ function renderFront(s, th, t, live) {
   drawLighting(s, th, t);
   drawForeground(th, t);
   drawWeather(th, cam, t);
+  wxDrawRain(th, cam, t);
   if (live && G.mode === 'play') weatherEvents(s, th, G.frameDt || 1 / 60);
   drawGrade(th);
 }
@@ -1046,6 +1048,7 @@ function render() {
   drawPieces(s, t);
   drawPlayer(s, t);
   if (s.P2) drawCinder(s, t);
+  wxWorld(s, t);
   drawWater(s, t, th);
   if (G.keyAim && s.P.gun && G.mode === 'play' && s.state === 'play') drawAimGuide(s.P);
   // shots
@@ -1303,7 +1306,7 @@ function waveOf(z) {
 function poke(z, x, v) { const w = waveOf(z), i = Math.round((x - z.x0) / WSTEP); for (let k = -3; k <= 3; k++) { const j = i + k; if (j >= 0 && j < w.v.length) w.v[j] += v * (1 - Math.abs(k) * 0.25); } }
 const waterAt = (s, x) => s.waters.find(z => x >= z.x0 && x <= z.x1);
 function updWaves(s, dt, th) {
-  const P = s.P, rain = th === 'city' || th === 'harbor';
+  const P = s.P, rain = th === 'city' || th === 'harbor' || wxRain(th) > 0;
   for (const z of s.waters) {
     const w = waveOf(z), n = w.h.length, sub = 3, h = Math.min(dt, 0.05) / sub;
     for (let st = 0; st < sub; st++) {
@@ -1789,6 +1792,7 @@ function drawSecretDoor(it, t, s) {
 }
 function drawDoor(it, t, s) {
   if (it.secret) return drawSecretDoor(it, t, s);
+  if (it.id === 'tent') return drawTent(it, t);
   if (it.needBoss && !(s.boss && s.boss.dead)) return;           // the exit appears once the boss is scrap
   const x = it.x, y = it.y, open = clamp((it.openT || 0), 0, 1);
   if (!G.ghost) it.openT = clamp((it.openT || 0) + (it.near ? 0.06 : -0.04), 0, 1);
@@ -1827,6 +1831,7 @@ function drawDoor(it, t, s) {
 const DOOR_EMBLEM = { meadow: '🌻', yard: '🔩', factory: '🏭', lab: '🧪', autumn: '🍁', winter: '❄️', harbor: '⚓', sky: '☁️', mine: '⛏️', forest: '🍄', castle: '🏰', magma: '🌋',
   temple: '🔱', blossom: '🌸', abyss: '🐙', manor: '🕯️', carnival: '🎪', desert: '🌵', cave: '💎', city: '🌃', nightdesert: '🌙' };
 const TOWN_DOORS = {   // emblem, colour, what it is for
+  tent: ['⛺', '#5a7a3a', 'The campsite. Sleep in the tent until nightfall, or until morning, and the weather starts over.'],
   shop: ['🛒', '#e07a35', 'Penny’s Parts: upgrades, guns, pants and the wardrobe.'],
   locker: ['🎒', '#8a5a32', 'Choose which guns you carry into a level.'],
   museum: ['🏺', '#2f7a5a', 'Every relic you have found, and the gifts they earn you.'],

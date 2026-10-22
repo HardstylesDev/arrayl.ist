@@ -572,6 +572,9 @@ class Sim {
     // ropes swing on their own (a pendulum each); the one you hold swings with you
     this.ropes = (L.ropes || []).map(r => ({ r, a: r.a0, w: 0 })); this.hooks = L.hooks || [];
     this.up = up; this.perk = opts.pants || 'copper'; this.assist = !!opts.assist; this.seen = this.perk === 'camo' ? 0.65 : 1;
+    // the time and the weather outside (js/weather.js picks them): at night foes see a quarter less far; rain covers
+    // the sound of your running; a thunderstorm throws lightning about (weatherStep)
+    this.wx = opts.wx || null; if (this.wx && this.wx.time === 'night') this.seen *= 0.75;
     Object.assign(this.P, { rope: null, ropeCD: 0, ledge: null, ledgeCD: 0, mantle: null, dashes: 1, dashT: 0 });
     // co-op: Cinder (player two) runs on the same physics and cannot be hurt (a hit or a fall just pops him back next to
     // Rusty). He fights with his fire fists, jumps a second time off a burst of flame, and in the air DOWN + punch is a
@@ -703,6 +706,7 @@ class Sim {
       const P2 = this.P2; if (Math.abs(P2.x - this.P.x) > 1400 || Math.abs(P2.y - this.P.y) > 900) this.popP2();
     }
     this.updFoes();
+    this.weatherStep();
     this.updShots();
     for (const c of this.gates) {
       if (c.arena) { const shut = !!(this.boss && this.boss.awake && !this.boss.dead); if (shut === c.open) { c.open = !shut; this.emit(shut ? 'shutter' : 'gate', { x: c.pts[0][0] + 25, y: c.pts[2][1], quiet: !this.boss.dead }); } }
@@ -1369,7 +1373,7 @@ class Sim {
     const P = this.P; let r = 0;
     for (let i = ev0; i < this.ev.length; i++) { const e = this.ev[i]; if (e.p2) continue; const k = e.k;
       r = Math.max(r, k === 'land' ? Math.min(700, (e.v || 0) * 0.45) : k === 'shot' || k === 'beam' ? 720 : k === 'swing' ? 260 : k === 'kill' ? 520 : k === 'walljump' ? 300 : k === 'splash' ? 420 : k === 'clang' ? 500 : 0); }
-    if (!this.sneaking() && (P.speed || 0) > 560) r = Math.max(r, 140 + (P.speed - 560) * 0.4);
+    if (!this.sneaking() && (P.speed || 0) > 560) r = Math.max(r, (140 + (P.speed - 560) * 0.4) * (this.wx && this.wx.rain ? 0.6 : 1));
     this.noise = { x: P.x, y: P.y, r: Math.max(r, (this.noise ? this.noise.r : 0) - 3000 * DT) };
   }
   perceive(f) {
@@ -1623,6 +1627,31 @@ class Sim {
       if (this.stomps(f, f.y - 62)) { f.hp -= 2; f.flash = 0.1; this.emit('hit', { x: f.x, y: f.y - 70, foe: f.k, a: Math.PI / 2 }); if (f.hp <= 0) this.kill(f, 'stomp'); else f.aw = 1.25; this.bounce(); }
       else if (P.g && P.mode === 'slide' && Math.abs(P.gs) > 150 && (f.arm === 'gun' || f.arm === 'rifle')) this.kill(f, 'slide');
       else this.hurt(1, f.x, 'trooper');
+    }
+  }
+  /* ---------------- the weather ----------------
+     In a thunderstorm, every so often lightning picks a spot on the ground near you (a little ahead, where you are
+     heading), crackles there for a moment as a warning, then strikes: it hurts you if you are standing on the spot and
+     blows up any foe there. Anything solid overhead takes the bolt instead, so ducking under a roof keeps you safe. Never
+     in the town, and never in a boss fight. */
+  weatherStep() {
+    const W = this.wx; if (!W || !W.storm || W.hub || this.boss || this.state !== 'play') return;
+    const S = this.strike;
+    if (S) { if ((S.t -= DT) <= 0) { this.strike = null; this.boltAt(S.x, S.y); } return; }
+    if (this.strikeCD === undefined) this.strikeCD = 5 + this.rnd() * 4;
+    if ((this.strikeCD -= DT) > 0) return;
+    this.strikeCD = (6 + this.rnd() * 7) / W.storm;
+    const P = this.P, x = P.x + clamp(P.vx || 0, -900, 900) * 0.8 + (this.rnd() - 0.5) * 420;
+    const b = this.below(x, P.y - 600, 1500); if (!b) return;
+    if (this.ray(x, b.y - 1500, x, b.y - 8)) return;      // sheltered: something overhead
+    this.strike = { x, y: b.y, t: 1.1 }; this.emit('strikewarn', { x, y: b.y, t: 1.1 });
+  }
+  boltAt(x, y) {
+    const P = this.P; this.emit('strike', { x, y });
+    if (Math.abs(P.x - x) < 52 && P.y > y - 220 && P.y < y + 30) this.hurt(1, x, 'lightning');
+    for (const f of this.foes) {
+      if (f.dead || f.boss) continue; const hc = this.hitC(f);
+      if (Math.abs(hc.x - x) < 80 && hc.y > y - 260 && hc.y < y + 40) this.shoot(f, { dmg: 4, vx: 0, vy: 1, blast: true }, hc.x, hc.y);
     }
   }
   /* ---------------- the world: pickups, hazards, checkpoints, the door ---------------- */

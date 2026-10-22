@@ -785,6 +785,7 @@ let commLast = 0;
 function commTick(now) {
   requestAnimationFrame(commTick);
   const dt = Math.min(0.1, (now - (commLast || now)) / 1000); commLast = now;
+  if (COMM.lv !== G.level) { COMM.lv = G.level; COMM.q.length = 0; if (COMM.cur) commHide(); }   // a new level: no calls left over
   if (G.mode === 'play' && !G.paused && G.sim && G.level && !G.hub) { if (G.sim.state === 'play') commTriggers(G.sim); commStep(dt); }
   else if (G.mode !== 'play' && (COMM.cur || COMM.q.length)) { COMM.q.length = 0; commHide(); }
 }

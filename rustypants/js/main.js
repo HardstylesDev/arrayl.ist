@@ -7,7 +7,7 @@ let acc = 0, lastT = 0;
 // The GPU's share can't be seen from a page; tools/bench.mjs measures it.
 const FPS = { n: 0, t0: 0, worst: 0, js: 0 };
 const DUST = { nightdesert: '150,150,190', manor: '160,140,170', carnival: '220,190,150', blossom: '230,200,190', abyss: '120,160,200', magma: '130,70,50', temple: '150,200,180', mine: '140,110,80', forest: '90,120,100', castle: '150,140,160', harbor: '170,190,210', sky: '255,240,255', meadow: '200,180,140', autumn: '210,140,80', winter: '255,255,255', desert: '240,210,150', cave: '170,150,220', city: '150,140,170', yard: '170,120,90', factory: '130,110,110', lab: '220,240,250' };
-function simOpts() { return { up: SAVE.up, guns: carriedGuns(), loadout: true, gunLv: SAVE.gunLv, seed: (Math.random() * 1e9) | 0, cheats: Object.assign({}, SAVE.cheats.on), pants: SAVE.wear, hard: !!PR().hard && !!SAVE.done.cgb, assist: !!PR().assistMode, coop: coopOn() }; }
+function simOpts() { return { wx: wxFor(G.level), up: SAVE.up, guns: carriedGuns(), loadout: true, gunLv: SAVE.gunLv, seed: (Math.random() * 1e9) | 0, cheats: Object.assign({}, SAVE.cheats.on), pants: SAVE.wear, hard: !!PR().hard && !!SAVE.done.cgb, assist: !!PR().assistMode, coop: coopOn() }; }
 // a run with a gameplay cheat on keeps no best time
 const cheating = () => Object.keys(SAVE.cheats.on).some(k => SAVE.cheats.on[k] && CHEATS[k] && CHEATS[k].play);
 // keep: a restart inside a boss rush or a secret room (they carry on)
@@ -18,11 +18,12 @@ function startLevel(which, keep) {
   if (!keep && !lv.daily && !lv.custom && sagaBefore(lv, () => startLevel(which, keep))) return;
   if (!keep) { G.rush = null; G.parent = null; G.challenge = null; }
   styleReset();
+  if (!keep) wxAdvance(lv);   // the clock moves on, the weather rolls (js/weather.js)
   G.level = lv; G.idx = lv.i; G.hub = false; G.sim = new Sim(lv, simOpts()); ghostStart(lv);
   beginPlay();
   $('#hudLevel').textContent = lv.boss ? `BOSS · ${lv.name}` : lv.secretOf ? `${lv.zone + 1}-${lv.n} · Secret room` : `${lv.zone + 1}-${lv.n} ${lv.name}`;
   syncHud(true);
-  if (!lv.daily && !lv.custom) hint(`${ZONES[lv.zone].name}: ${lv.name}` + (lv.par && !lv.boss ? `   ${medalLine(lv)}` : ''), 2.5);
+  if (!lv.daily && !lv.custom) hint(`${ZONES[lv.zone].name}: ${lv.name}` + (lv.par && !lv.boss ? `   ${medalLine(lv)}` : '') + wxLabel(lv), 2.5);
   if ((SAVE.guns.deagle || SAVE.guns.uzi) && !SAVE.tips.guns) { SAVE.tips.guns = true; saveGame(); setTimeout(() => hint(IN.touchMode ? 'Tap ⇄ to switch guns.' : 'Switch guns with 1 2 3, Q or the mouse wheel.', 4), 2600); }
 }
 function beginPlay() {
@@ -123,6 +124,7 @@ function backToHub(at) {
 function hubDoor(id) {
   SFX.click();
   if (id === 'shop') return openShop('hub');
+  if (id === 'tent') return sleepAtCamp();
   if (id === 'locker') return openShop('hub', 'locker');
   if (id === 'down') return startHub(null);
   if (id === 'race') return startRace();   // the express lift: back to the street

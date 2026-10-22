@@ -365,6 +365,22 @@ console.log('physics');
     ok(s.P2.hp === 9 && s.P.hp === s.P.maxHp, `Cinder: a spiked roller cannot hurt him (Cinder ${s.P2.hp}, Rusty ${s.P.hp}/${s.P.maxHp})`); }
 }
 
+{ // the weather: a storm's lightning warns first, then hurts you if you stay on the spot; a roof overhead keeps it off;
+  // night shortens what foes can see; the town never gets struck
+  const storm = { time: 'day', kind: 'storm', rain: 1, storm: 1 };
+  { const s = new Sim(track(b => b.flat(3000), 1500), { wx: storm }); s.strikeCD = 0; let warned = false, struck = false;
+    for (let i = 0; i < 3 / DT && !struck; i++) { s.step(inp({})); if (s.strike) { s.strike.x = s.P.x; warned = true; } if (s.ev.some(e => e.k === 'strike')) struck = true; s.ev.length = 0; }
+    ok(warned && struck && s.P.hp < s.P.maxHp, `storm: lightning warns, then strikes you where you stand (hp ${s.P.hp}/${s.P.maxHp})`); }
+  { const s = new Sim(track(b => { b.flat(3000); b.block(-2200, -260, 1600, 60); }, 1500), { wx: storm }); let warns = 0;
+    for (let k = 0; k < 40; k++) { s.strikeCD = 0; s.step(inp({})); if (s.strike) { if (s.strike.y > s.P.y - 100) warns++; s.strike = null; } s.ev.length = 0; }
+    ok(warns === 0, `storm: under a roof the lightning hits the roof, not you (${warns} at your level)`); }
+  { const day = new Sim(track(b => b.flat(2000)), {}), night = new Sim(track(b => b.flat(2000)), { wx: { time: 'night', kind: 'clear', rain: 0, storm: 0 } });
+    ok(night.seen < day.seen, `night: foes see ${Math.round((1 - night.seen / day.seen) * 100)}% less far`); }
+  { const s = new Sim(track(b => b.flat(3000), 1500), { wx: Object.assign({ hub: true }, storm) }); let any = false;
+    for (let k = 0; k < 60; k++) { s.strikeCD = 0; s.step(inp({})); if (s.strike) any = true; }
+    ok(!any, 'storm: never any lightning in the town'); }
+}
+
 // dying in a boss arena puts you back inside it, against a boss at full health (not outside a locked shutter)
 // the heavy guns: the rifle and minigun shred a beetle, one rocket clears a group of three, and a rocket at your feet
 // throws you high without hurting you

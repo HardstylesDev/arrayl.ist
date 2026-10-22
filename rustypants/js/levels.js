@@ -2812,6 +2812,7 @@ zone({ name: 'Dustbowl Gulch', sub: 'Tumbleweeds, a ghost town, a canyon under t
 hub(map([
   b => {   // Main Street: the town's doors to the left of where you start, the chapters to the right (and up)
     b.flat(200).sign(-100, -200, SIGN('The end of Main Street. Nice and quiet down here.'));
+    HUBDOOR(b, 'tent', 'Campsite'); b.flat(120);
     HUBDOOR(b, 'jukebox', 'Jukebox');
     HUBDOOR(b, 'theater', 'Cutscenes');
     b.hill(400, 60, { g: 3 });
