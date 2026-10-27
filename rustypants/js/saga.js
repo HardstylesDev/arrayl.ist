@@ -29,12 +29,17 @@ function seq(t0, list) {
 }
 // someone leaving: from x0 at t0 they speed up for a moment, then keep going (never stopping at the edge of the shot)
 const runOff = (x0, t0, t, dir, sp) => { const d = Math.max(0, t - t0); return x0 + dir * (sp || 650) * (d < 0.3 ? d * d / 0.6 : d - 0.15); };
-// the camera through a list of keys [[t, x, y, zoom]], eased between them
+// the camera through a list of keys [[t, x, y, zoom]]: it holds each shot while its line is read, and moves to the
+// next key in about a second around the moment that key's line starts (from just before it to just after: a cut on
+// the new speaker, not a drift away from the one still talking); the first move (the opening) takes its whole time
 function camKeys(keys, t) {
-  let a = keys[0], b = keys[keys.length - 1];
-  for (let i = 0; i < keys.length - 1; i++) if (t >= keys[i][0] && t <= keys[i + 1][0]) { a = keys[i]; b = keys[i + 1]; break; }
-  if (t < keys[0][0]) b = a; else if (t > b[0]) a = b;
-  const k = a === b ? 0 : clamp((t - a[0]) / (b[0] - a[0]), 0, 1), e = k * k * (3 - 2 * k), z = a[3] + (b[3] - a[3]) * e;
+  let i = 0; while (i < keys.length - 1 && t > keys[i + 1][0] + 0.6) i++;
+  const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)], span = b[0] - a[0];
+  let k;
+  if (a === b || t <= a[0]) k = 0;
+  else if (i === 0 && span > 1.6) k = clamp((t - a[0]) / (span + 0.6), 0, 1);
+  else { const win = Math.min(1.1, Math.max(0.4, span)); k = clamp((t - (b[0] + 0.6 - win)) / win, 0, 1); }
+  const e = k * k * (3 - 2 * k), z = a[3] + (b[3] - a[3]) * e;
   // (closer in, the view rises a little, so faces stay clear of the dialogue box)
   stageCam(a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e + (z - 1) * 110, z);
 }

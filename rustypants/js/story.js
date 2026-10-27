@@ -721,7 +721,10 @@ function stPortrait(x, y, t) {
 function stTent(x, t) {
   ctx.save(); ctx.translate(x, 0);
   ctx.save(); ctx.beginPath(); ctx.moveTo(-420, 0); ctx.lineTo(-380, -300); ctx.lineTo(0, -560); ctx.lineTo(380, -300); ctx.lineTo(420, 0); ctx.closePath(); ctx.clip();
-  for (let k = -10; k < 10; k++) { ctx.fillStyle = k & 1 ? '#fff4e2' : '#e8403a'; ctx.beginPath(); ctx.moveTo(0, -560); ctx.lineTo(k * 46, 0); ctx.lineTo(k * 46 + 46, 0); ctx.closePath(); ctx.fill(); }
+  // (canvas under the stripes, and the stripes fanned out wide enough to reach the shoulders: they used to stop short
+  // of the eaves, and the sky showed through the sides of the tent)
+  ctx.fillStyle = '#fff4e2'; ctx.fillRect(-430, -570, 860, 570);
+  for (let k = -22; k < 22; k++) { ctx.fillStyle = k & 1 ? '#fff4e2' : '#e8403a'; ctx.beginPath(); ctx.moveTo(0, -560); ctx.lineTo(k * 46, 0); ctx.lineTo(k * 46 + 46, 0); ctx.closePath(); ctx.fill(); }
   ctx.restore();
   ctx.beginPath(); ctx.moveTo(-420, 0); ctx.lineTo(-380, -300); ctx.lineTo(0, -560); ctx.lineTo(380, -300); ctx.lineTo(420, 0); ctx.closePath(); ink(ctx, 5);
   ctx.beginPath(); ctx.moveTo(-380, -300); for (let k = 0; k < 8; k++) ctx.quadraticCurveTo(-380 + k * 95 + 47, -250, -380 + (k + 1) * 95, -300); fillInk(ctx, '#ffd23f', 4);
