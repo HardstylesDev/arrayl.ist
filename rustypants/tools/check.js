@@ -404,6 +404,15 @@ console.log('physics');
   ok(GUNS_T.includes('kungfu') && WEAPONS.kungfu.story, '   and it is not for sale (the story gives it)');
 }
 
+{ // Rocket Boots (after the story): a second jump in mid-air, back again once you land; without them, only one
+  const peak = boots => { const s = new Sim(track(b => b.flat(3000)), { up: boots ? { djump: 1 } : {} }); let top = 0;
+    for (let i = 0; i < 2.4 / DT; i++) { const c = inp({ jump: true }); if (i === 0 || i === Math.round(0.32 / DT)) c.tap.jump = true; s.step(c); top = Math.max(top, -s.P.y); }
+    return top; };
+  const one = peak(false), two = peak(true);
+  ok(two > one + 80, `Rocket Boots: the second jump goes ${(two - one).toFixed(0)} px higher`);
+  ok(RustyPants.UPGRADES.djump && RustyPants.UPGRADES.djump.afterStory, '   and the shop keeps them back until the story is done');
+}
+
 // dying in a boss arena puts you back inside it, against a boss at full health (not outside a locked shutter)
 // the heavy guns: the rifle and minigun shred a beetle, one rocket clears a group of three, and a rocket at your feet
 // throws you high without hurting you

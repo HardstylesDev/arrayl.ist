@@ -89,9 +89,26 @@ const CHEATS = {
   open:    { code: 'OPENSESAME', name: 'Open Sesame', tip: 'Every chapter and level unlocked.' },
   bighead: { code: 'BIGHEAD',    name: 'Big Head', tip: 'Exactly what it says.' },
   reel:    { code: 'POPCORN',    name: 'Popcorn', tip: 'Every cutscene unlocked in the theater, seen or not.' },
+  done:    { code: 'HAPPYEND',   name: 'Happy Ending', tip: 'Everything done: every level beaten with a gold medal, every blueprint, relic and golden cog, the whole story seen, and every gun, upgrade, pair of pants and look.', once: true, apply: () => completeAll() },
   gears:   { code: 'GEARRAIN',   name: 'Gear Rain', tip: '+1000 gears.', once: true },
 };
 const cheatOn = k => !!SAVE.cheats.on[k];
+// the story is over once its last scene has played (the Happy Ending cheat counts too)
+const storyDone = () => !!(SAVE.seen.finale3 || SAVE.seen.ending3);
+// the Happy Ending cheat: the whole game, done
+function completeAll() {
+  for (const lv of LEVELS) {
+    SAVE.done[lv.id] = true; SAVE.bp[lv.id] = true; SAVE.cogs[lv.id] = 7; SAVE.medals[lv.id] = 'gold';
+    if (!SAVE.best[lv.id]) SAVE.best[lv.id] = { time: lv.par || 60, gears: 0 };
+    if (lv.room) SAVE.relics[lv.id] = true; if (lv.boss) SAVE.nohit[lv.id] = true;
+  }
+  for (const id in STORIES) if (!/^(sleep|movieCard|chromeShop|poor|shop)/.test(id)) SAVE.seen[id] = SAVE.seen[id] || 1;
+  if (typeof COMMS !== 'undefined') for (const c of COMMS) SAVE.seen['c:' + c.id] = 1;
+  for (const k of GUNS) SAVE.guns[k] = true;
+  for (const k in UPGRADES) SAVE.up[k] = UPGRADES[k].max;
+  for (const k in PANTS) SAVE.pants[k] = true;
+  for (const kind in LOOKS) for (const id in LOOKS[kind]) if (SAVE.owned[kind]) SAVE.owned[kind][id] = true;
+}
 const chapterOpen = z => cheatOn('open') || z.i === 0 || lvDone(ZONES[z.i - 1].levels[ZONES[z.i - 1].levels.length - 1]);
 const lvOpen = lv => { const z = ZONES[lv.zone], k = z.levels.indexOf(lv); return chapterOpen(z) && (cheatOn('open') || k === 0 || lvDone(z.levels[k - 1])); };
 const zoneOf = lv => ZONES[lv.zone];

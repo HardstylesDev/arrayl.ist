@@ -1361,6 +1361,7 @@ const MK_UP = {
   spring:  { lines: [[0.2, 'penny', 'Hydraulic Springs, bolted on. Do NOT jump near the—'], [2.0, 'rusty', 'BOING!'], [3.7, 'penny', '…awning. My poor awning.']], sub: () => 'Jump higher, land softer' },
   wd40:    { lines: [[0.2, 'penny', 'WD-40 Boost. And no running in the shop.'], [2.0, 'rusty', 'WHEEEEEEEE!'], [3.7, 'penny', 'My monocle… it went in the wind.']], sub: () => 'A higher top speed, and you get there quicker' },
   dash:    { lines: [[0.2, 'penny', 'Jet Dash. Point, whoosh. Even you can do it.'], [2.0, 'rusty', 'Whoosh! Whoosh! Whoo—'], [3.7, 'rusty', '…I meant to do that.']], sub: () => 'SHIFT (or LT): a burst in any direction' },
+  djump:   { lines: [[0.2, 'penny', 'Rocket Boots. Heroes only. Do NOT tell anyone I said that.'], [2.0, 'rusty', 'Hup… HUP!'], [3.7, 'penny', 'Two jumps. Show-off.']], sub: () => 'Jump again in mid-air' },
   grapple: { lines: [[0.2, 'penny', 'Grapple Hook. Whatever you do, do NOT hook the sign.'], [2.0, 'rusty', '*hooks the sign*'], [3.7, 'penny', 'Why do I even sell things.']], sub: () => 'Swing from hook points, let go, fly' },
 };
 function upStory(m) {
@@ -1430,6 +1431,14 @@ function drawUp(t, k) {
     if (once('swipe', 3.3)) SFX.gear && SFX.gear();
     if (t > 1.6) pose = 'cheer';
     emote('rusty', 'heart', 2.1, 3.4); emote('penny', 'angry', 3.7, 5.0);
+  } else if (k === 'djump') {
+    // Rocket Boots: a jump, then a second one off a burst of flame, way up past the awning, then a show-off landing
+    if (t > 1.9 && t < 2.3) { ry = -ease(0, 100, 1.9, 2.3, t); pose = 'crouch'; }
+    else if (t >= 2.3 && t < 2.75) { ry = -ease(100, 210, 2.3, 2.75, t); pose = 'cheer'; }
+    else if (t >= 2.75 && t < 3.25) { const u = (t - 2.75) / 0.5; ry = -210 * (1 - u * u); pose = 'cheer'; }
+    if (once('j1', 1.9)) SFX.jump();
+    if (once('j2', 2.3)) { SFX.flamejump(); for (let i = 0; i < 12; i++) puff(R + rand(-14, 14), -100, { vx: rand(-80, 80), vy: rand(60, 220), life: 0.5, r: rand(4, 8), grow: -8, col: i % 2 ? '#ffd23f' : '#ff6a1e', drag: 3 }); }
+    if (once('land', 3.25)) { SFX.land(900); STORY.shake = 6; }
   } else if (k === 'grapple') {
     reach = { x: R + 16, y: -86 }; kk = win(0.3, 1.8); mkFix(t, 0.3, 1.8, R + 16, -86, 'fx');
     const A = { x: MKT_X - 100, y: -300 }, h0 = { x: R + 12, y: -90 }, r0 = Math.hypot(h0.x - A.x, h0.y - A.y), th0 = Math.atan2(h0.y - A.y, h0.x - A.x);

@@ -212,7 +212,9 @@ function openShop(from, at) {
   G.mode = 'menu'; show('shop'); syncWallet();
   const up = $('#shopUp'); up.textContent = '';
   for (const k in UPGRADES) {
-    const u = UPGRADES[k], lvl = SAVE.up[k], maxed = lvl >= u.max, cost = maxed ? 0 : u.cost[lvl];
+    const u = UPGRADES[k], lvl = SAVE.up[k] || 0, maxed = lvl >= u.max, cost = maxed ? 0 : u.cost[lvl];   // (a fresh save may not list every upgrade yet)
+    // (kept under the counter until the story is over: shown, but locked)
+    if (u.afterStory && !storyDone()) { const c = card(upIcon(k), u.name, u.tip, '', '🔒 Finish the story', true, () => {}); c.classList.add('locked'); up.appendChild(c); continue; }
     const c = card(upIcon(k), u.name, u.tip,
       `<div class="lvl">${Array.from({ length: u.max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</div>` + (k === 'oil' ? `<em>${3 + lvl} hits</em>` : ''),
       maxed ? 'Maxed out' : `Buy · ⚙ ${cost}`, maxed || (SAVE.gears < cost && 'poor'), () => buy(cost, () => { SAVE.up[k]++; }, u.name, { cat: 'up', key: k }));
@@ -359,7 +361,13 @@ function buy(cost, fn, name, m) {
 function upIcon(k) {
   const c = document.createElement('canvas'), d = 2; c.width = 120 * d; c.height = 100 * d; c.style.width = '120px'; c.style.height = '100px';
   const g = c.getContext('2d'); g.scale(d, d); g.translate(60, 52); g.strokeStyle = INK; g.lineWidth = 4; g.lineJoin = 'round';
-  if (k === 'pet') { g.scale(2.2, 2.2); drawPet(g, 0, 4, 0, 2, 1); }
+  if (k === 'djump') {   // a pair of boots with jets in the heels, flames coming out
+    for (const [x, fl] of [[-18, 1], [16, 0.8]]) {
+      g.fillStyle = '#ff6a1e'; g.beginPath(); g.moveTo(x - 8, 26); g.quadraticCurveTo(x, 50 * fl, x + 8, 26); g.closePath(); g.fill(); g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(x - 4, 26); g.quadraticCurveTo(x, 40 * fl, x + 4, 26); g.closePath(); g.fill();
+      g.fillStyle = '#c8302a'; g.beginPath(); g.moveTo(x - 12, -24); g.lineTo(x + 6, -24); g.lineTo(x + 8, 10); g.lineTo(x + 22, 16); g.lineTo(x + 22, 26); g.lineTo(x - 12, 26); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#8a8296'; g.fillRect(x - 10, 18, 14, 8); g.strokeRect(x - 10, 18, 14, 8); g.fillStyle = '#ffd23f'; g.fillRect(x - 12, -12, 18, 5);
+    }
+  } else if (k === 'pet') { g.scale(2.2, 2.2); drawPet(g, 0, 4, 0, 2, 1); }
   else if (k === 'oil') {
     g.fillStyle = '#c8302a'; roundRect(g, -24, -30, 48, 60, 8); g.fill(); g.stroke(); g.fillStyle = '#ffd23f'; g.fillRect(-24, -8, 48, 16); g.strokeRect(-24, -8, 48, 16);
     g.beginPath(); g.moveTo(12, -30); g.lineTo(30, -44); g.stroke(); g.fillStyle = '#1c1226'; g.font = '400 14px "Lilita One"'; g.textAlign = 'center'; g.fillText('OIL', 0, 5);
@@ -499,7 +507,7 @@ function enterCheat() {
   box.value = '';
   if (!k) { SFX.deny(); msg.textContent = code ? 'Nothing happens.' : ''; return; }
   const c = CHEATS[k]; SFX.buy();
-  if (c.once) { SAVE.gears += 1000; syncWallet(); msg.textContent = `${c.name}: ${c.tip}`; }
+  if (c.once) { if (c.apply) c.apply(); else SAVE.gears += 1000; syncWallet(); msg.textContent = `${c.name}: ${c.tip}`; }
   else { SAVE.cheats.known[k] = 1; SAVE.cheats.on[k] = 1; msg.textContent = `${c.name} is on. ${c.tip}` + (c.play ? ' (No best times while it is on.)' : ''); }
   saveGame(); syncCheats();
 }

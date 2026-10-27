@@ -97,6 +97,8 @@ const UPGRADES = {
   pet:    { name: 'Bolt the Helper Drone', max: 2, cost: [400, 750], tip: 'A little drone that follows you about, lights up the dark and pulls in gears. Level 2: it zaps foes too.' },
   dash:   { name: 'Jet Dash', max: 1, cost: [300], tip: 'SHIFT (or LT) bursts you in any of 8 directions. One per jump; landing, ropes and ledges refill it.' },
   grapple: { name: 'Grapple Hook', max: 1, cost: [380], tip: 'L (or LB) near a hook point fires a line to it: swing, let go, fly.' },
+  // after the story (afterStory: the shop keeps it under the counter until the end has played)
+  djump:  { name: 'Rocket Boots', max: 1, cost: [1600], afterStory: true, tip: 'Jump again in mid-air, off a burst of jet flame. Penny only sells these to heroes.' },
 };
 // bp: how many blueprints you need before the scrapyard can make them
 const PANTS = {
@@ -744,6 +746,7 @@ class Sim {
     const gw = WEAPONS[P.gun];
     if (gw && gw.spin) { P.spin = inp.fire ? Math.min(1, (P.spin || 0) + DT / gw.spin) : Math.max(0, (P.spin || 0) - DT * 1.5); if (inp.fire && P.g && Math.abs(P.gs) > 420) P.gs -= sgn(P.gs) * 900 * DT; } else P.spin = 0;
     this.reload(inp.fire);
+    if (P.g || P.rope || P.ledge) P.dj = 1;   // (the second jump comes back on landing)
     if (P.cinder || P.gun === 'kungfu') this.cinderMoves(inp);   // (Cinder's moves, and Rusty's once he has learned them)
     if (inp.fire && P.cool <= 0 && P.gun && !P.dive && !(P.reloadT[P.gun] > 0 && !(P.mag[P.gun] > 0))) this.fire(inp.aim);
     P.ropeCD -= DT; P.ledgeCD -= DT;
@@ -1060,8 +1063,8 @@ class Sim {
       P.vx = P.wall.side * Math.max(PH.WJX, P.wall.v * 0.85); P.vy = fresh ? -this.wjy : -Math.min(this.wjy, Math.sqrt(2 * PH.G * room)); P.jbuf = 0; P.wall.t = 0; P.jumping = true; P.face = P.wall.side; P.lastJumpT = 0; P.chain = 0;
       this.emit('walljump', { x: P.x - P.wall.side * PH.R, y: P.y, face: P.wall.side, vy: P.vy });
     }
-    // Cinder: a second jump, off a burst of flame
-    else if (P.jbuf > 0 && P.cinder && P.dj > 0 && P.air > 0.06 && !P.dive) {
+    // a second jump, off a burst of flame: Cinder's own, and Rusty's with the Rocket Boots
+    else if (P.jbuf > 0 && (P.cinder || (!P.ally && this.up && this.up.djump > 0)) && P.dj > 0 && P.air > 0.06 && !P.dive) {
       P.dj = 0; P.vy = -this.jumpV * 0.9; P.jumping = true; P.jbuf = 0; P.lastJumpT = 0;
       this.emit('flamejump', { x: P.x, y: P.y + PH.R });
     }

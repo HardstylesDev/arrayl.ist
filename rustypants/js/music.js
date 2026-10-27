@@ -93,29 +93,53 @@ function warmSong(S) {
   if (S === SONGS.boss) warmBoss();
 }
 const DRUMS = {
-  kick:  () => mRender(0.5, (d, sr, n) => { let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr, f = 45 + 110 * Math.exp(-t * 30); ph += 2 * Math.PI * f / sr; d[i] = Math.sin(ph) * Math.exp(-t * 7) + (i < 60 ? (Math.random() - 0.5) * 0.6 * (1 - i / 60) : 0); } }),
-  snare: () => mRender(0.35, (d, sr, n) => { let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr, r = Math.random() * 2 - 1; lp += 0.5 * (r - lp); d[i] = (r - lp) * 0.7 * Math.exp(-t * 16) + Math.sin(2 * Math.PI * 190 * t) * 0.5 * Math.exp(-t * 28); } }),
-  hat:   () => mRender(0.08, (d, sr, n) => { let lp = 0; for (let i = 0; i < n; i++) { const r = Math.random() * 2 - 1; lp += 0.8 * (r - lp); d[i] = (r - lp) * Math.exp(-i / sr * 60) * 0.5; } }),
-  ohat:  () => mRender(0.4, (d, sr, n) => { let lp = 0; for (let i = 0; i < n; i++) { const r = Math.random() * 2 - 1; lp += 0.8 * (r - lp); d[i] = (r - lp) * Math.exp(-i / sr * 9) * 0.4; } }),
-  shaker: () => mRender(0.12, (d, sr, n) => { for (let i = 0; i < n; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t / 0.12) * 0.3; } }),
+  // a punchy kick: a fast pitch drop for the thump, a click on top, a sine tail underneath, a little drive to glue it
+  kick:  () => mRender(0.55, (d, sr, n) => { let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr, f = 48 + 170 * Math.exp(-t * 38) + 30 * Math.exp(-t * 9); ph += 2 * Math.PI * f / sr;
+    const body = Math.sin(ph) * Math.exp(-t * 6.2), click = i < 90 ? (Math.random() - 0.5) * 0.9 * (1 - i / 90) + Math.sin(i * 0.9) * 0.4 * (1 - i / 90) : 0; d[i] = Math.tanh((body + click) * 1.9) * 0.9; } }),
+  // the snare: two body tones (the shell), a bright rattle of noise (the wires) with a quick flam, driven a little
+  snare: () => mRender(0.42, (d, sr, n) => { let lp = 0, hp = 0; for (let i = 0; i < n; i++) { const t = i / sr, r = Math.random() * 2 - 1; lp += 0.28 * (r - lp); hp = r - lp;
+    const flam = t < 0.012 ? 0.6 : 1, wires = hp * 0.75 * Math.exp(-t * 11) * flam, body = (Math.sin(2 * Math.PI * 186 * t) * 0.55 + Math.sin(2 * Math.PI * 332 * t) * 0.3) * Math.exp(-t * 32);
+    d[i] = Math.tanh((wires + body) * 1.6) * 0.75; } }),
+  // an 808-ish hat: six square waves at clangy ratios, high-passed, gone in a moment (the open one rings on)
+  hat:   () => mRender(0.09, (d, sr, n) => metal(d, sr, n, 70, 0.5)),
+  ohat:  () => mRender(0.45, (d, sr, n) => metal(d, sr, n, 7.5, 0.42)),
+  crash: () => mRender(1.6, (d, sr, n) => { metal(d, sr, n, 2.2, 0.36); let lp = 0; for (let i = 0; i < n; i++) { const r = Math.random() * 2 - 1; lp += 0.5 * (r - lp); d[i] += (r - lp) * 0.3 * Math.exp(-i / sr * 2.6); } }),
+  shaker: () => mRender(0.12, (d, sr, n) => { let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr, r = Math.random() * 2 - 1; lp += 0.6 * (r - lp); d[i] = (r - lp) * Math.sin(Math.PI * t / 0.12) * 0.42; } }),
   brush: () => mRender(0.3, (d, sr, n) => { let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr, r = Math.random() * 2 - 1; lp += 0.25 * (r - lp); d[i] = lp * Math.sin(Math.PI * Math.min(1, t / 0.3)) * 0.8; } }),
-  tom:   () => mRender(0.5, (d, sr, n) => { let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr, f = 90 + 70 * Math.exp(-t * 14); ph += 2 * Math.PI * f / sr; d[i] = Math.sin(ph) * Math.exp(-t * 6) * 0.9; } }),
-  clap:  () => mRender(0.3, (d, sr, n) => { for (let i = 0; i < n; i++) { const t = i / sr, burst = t < 0.03 ? (Math.floor(t * 300) % 2 ? 1 : 0.3) : 1; d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 18) * burst * 0.5; } }),
+  tom:   () => mRender(0.55, (d, sr, n) => { let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr, f = 92 + 90 * Math.exp(-t * 16); ph += 2 * Math.PI * f / sr; d[i] = Math.tanh(Math.sin(ph) * Math.exp(-t * 5.5) * 1.5) * 0.85; } }),
+  // the clap: three hands a hair apart, then the room: band-passed noise (a little resonant filter) with a tail
+  clap:  () => mRender(0.36, (d, sr, n) => { let b1 = 0, b2 = 0; const w = 2 * Math.PI * 1350 / sr, q = 0.18;
+    for (let i = 0; i < n; i++) { const t = i / sr, hits = [0, 0.011, 0.023].reduce((a, h) => a + (t >= h && t < h + 0.008 ? 1 : 0), 0), env = hits ? 1 : t > 0.023 ? Math.exp(-(t - 0.023) * 13) * 0.7 : 0.15;
+      const x = (Math.random() * 2 - 1) * env; b1 += w * (x - b1 - q * b2); b2 += w * b1; d[i] = Math.tanh(b1 * 2.2) * 0.6; } }),
 };
+// the clangy metal of a hat or a cymbal: inharmonic squares, high-passed, decaying at dec
+function metal(d, sr, n, dec, vol) {
+  const fs = [205, 304, 369, 522, 540, 800].map(f => f * 2.1); let prev = 0, hp = 0;
+  for (let i = 0; i < n; i++) { const t = i / sr; let x = 0; for (const f of fs) x += Math.sin(2 * Math.PI * f * t) > 0 ? 1 : -1; x /= 6; hp = 0.92 * (hp + x - prev); prev = x; d[i] = hp * Math.exp(-t * dec) * vol; }
+}
+// how loud each drum sits in the mix (the hats softer off the beat)
+const DRUM_VOL = { kick: 0.72, snare: 0.42, clap: 0.34, hat: 0.17, ohat: 0.19, tom: 0.5, brush: 0.45, shaker: 0.25, crash: 0.3 };
+// a drum hit (straight to the bus: the drums are what the rest pumps against)
+function mHit(k, t, vol, pan, rate, wet) { mPlay(mDrum(k), t, vol, pan, rate, wet, MUS.bus); }
+// the pump: on a kick, everything but the drums dips by depth and swells back over a beat
+function pump(t, depth, spb) {
+  if (!MUS.duck || !depth) return; const g = MUS.duck.gain;
+  g.setValueAtTime(1 - depth, t); g.linearRampToValueAtTime(1 - depth * 0.35, t + spb * 1.2); g.linearRampToValueAtTime(1, t + spb * 3.4);
+}
 function mDrum(k) { const key = 'd:' + k; let b = MUS.cache.get(key); if (!b) { b = DRUMS[k](); MUS.cache.set(key, b); } return b; }
-function mPlay(buf, t, vol, pan, rate, wet) {
+function mPlay(buf, t, vol, pan, rate, wet, dest) {
   if (!buf) return;
   const s = AU.ctx.createBufferSource(), g = AU.ctx.createGain(); s.buffer = buf; if (rate) s.playbackRate.value = rate;
   g.gain.value = vol; s.connect(g);
   let o = g; if (pan && AU.ctx.createStereoPanner) { const p = AU.ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); o = p; }
-  o.connect(MUS.bus); if (wet) { const w = AU.ctx.createGain(); w.gain.value = wet; o.connect(w); w.connect(MUS.verb); }
+  o.connect(dest || MUS.duck || MUS.bus); if (wet) { const w = AU.ctx.createGain(); w.gain.value = wet; o.connect(w); w.connect(MUS.verb); }
   s.start(t); s.stop(t + buf.duration + 0.05);
 }
 // a string section chord: three detuned saws per note through a soft filter, swelling in and out
 function mPad(midis, t, len, vol) {
   const c = AU.ctx, f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.frequency.value = 1500; f.Q.value = 0.6;
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.5, len * 0.3)); g.gain.setValueAtTime(vol, t + len - 0.3); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.4);
-  f.connect(g); g.connect(MUS.bus); const w = c.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(MUS.verb);
+  f.connect(g); g.connect(MUS.duck || MUS.bus); const w = c.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(MUS.verb);
   for (const m of midis) for (const det of [-8, 0, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = midiHz(m); o.detune.value = det; o.connect(f); o.start(t); o.stop(t + len + 0.5); }
 }
 // the flute: a sine with a breath of noise, a soft attack, and vibrato that creeps in as the note is held
@@ -125,7 +149,7 @@ function mFlute(m, t, len, vol) {
   lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(midiHz(m) * 0.006, t + Math.min(0.4, len)); lfo.connect(lg); lg.connect(o.frequency);
   const g2 = c.createGain(); g2.gain.value = 0.12; o2.connect(g2); g2.connect(g); o.connect(g);
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.06); g.gain.setValueAtTime(vol * 0.85, t + len); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.14);
-  g.connect(MUS.bus); const w = c.createGain(); w.gain.value = 0.45; g.connect(w); w.connect(MUS.verb);
+  g.connect(MUS.duck || MUS.bus); const w = c.createGain(); w.gain.value = 0.45; g.connect(w); w.connect(MUS.verb);
   for (const x of [o, o2, lfo]) { x.start(t); x.stop(t + len + 0.2); }
   const s = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain(); s.buffer = AU.nbuf; nf.type = 'bandpass'; nf.frequency.value = midiHz(m) * 2; nf.Q.value = 2;
   ng.gain.setValueAtTime(vol * 0.25, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.12); s.connect(nf); nf.connect(ng); ng.connect(MUS.bus); s.start(t, Math.random()); s.stop(t + 0.15);
@@ -139,6 +163,10 @@ const LIVE = {
   trumpet:   { osc: ['sawtooth'], cut: 8, q: 2, att: 0.03, vib: [5.8, 0.005, 0.3], blat: 0.08 },
   horn:      { osc: ['sawtooth', 'triangle'], cut: 2.5, q: 0.8, att: 0.12, vib: [4.5, 0.003, 0.5], oct: -1 },
   accordion: { osc: ['square', 'square', 'sawtooth'], det: [-7, 7, 1200], cut: 5, q: 0.6, att: 0.04, trem: [6.2, 0.18] },
+  // the electronic ones: a wide detuned supersaw lead, a hollow square lead, a sub bass (a sine with a little saw)
+  supersaw:  { osc: ['sawtooth', 'sawtooth', 'sawtooth', 'sawtooth'], det: [-18, -6, 7, 19], cut: 7, q: 1.4, att: 0.012, vib: [5.5, 0.003, 0.4] },
+  sqlead:    { osc: ['square', 'square'], det: [-5, 6], cut: 5, q: 3, att: 0.01, vib: [6, 0.004, 0.3] },
+  subbass:   { osc: ['sine', 'sawtooth'], cut: 2.2, q: 0.7, att: 0.006, oct: -1 },
 };
 function mLive(kind, m, t, len, vol) {
   const V = LIVE[kind], c = AU.ctx, f = midiHz(m + 12 * (V.oct || 0)), g = c.createGain(), fl = c.createBiquadFilter(), stop = t + len + 0.35;
@@ -146,7 +174,7 @@ function mLive(kind, m, t, len, vol) {
   // the filter opens as the note speaks (brass blats open fast and bright)
   fl.frequency.setValueAtTime(f * 1.2, t); fl.frequency.linearRampToValueAtTime(Math.min(12000, f * V.cut * (V.blat ? 1.4 : 1)), t + (V.blat || V.att)); fl.frequency.linearRampToValueAtTime(Math.min(12000, f * V.cut), t + V.att + 0.15);
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + V.att); g.gain.setValueAtTime(vol * 0.85, t + Math.max(V.att, len - 0.05)); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.25);
-  fl.connect(g); g.connect(MUS.bus); const w = c.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(MUS.verb);
+  fl.connect(g); g.connect(MUS.duck || MUS.bus); const w = c.createGain(); w.gain.value = 0.5; g.connect(w); w.connect(MUS.verb);
   const nodes = [];
   V.osc.forEach((type, i) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; if (V.det) o.detune.value = V.det[i] || 0; const og = c.createGain(); og.gain.value = 1 / V.osc.length; o.connect(og); og.connect(fl); nodes.push(o); });
   if (V.vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = V.vib[0]; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * V.vib[1], t + Math.min(len, V.vib[2]) + 0.01); l.connect(lg); for (const o of nodes) lg.connect(o.frequency); nodes.push(l); }
@@ -210,7 +238,7 @@ const SONGS = {
    - '~n' Night: the same tune, slower and softer: an electric piano (or a celesta) on the melody, a harp under it,
      the drums down to brushes and a shaker, a fuller string pad, no bells.
    A chapter's levels take turns between the original and the remix; Night is for the jukebox and the hub. */
-const VERSIONS = { '': 'Original', '~r': 'Remix', '~n': 'Night' };
+const VERSIONS = { '': 'Original', '~r': 'Remix', '~n': 'Night', '~e': 'Electro', '~d': 'Drive' };
 {
   const rot = (p, k) => p.slice(-k) + p.slice(0, -k);
   for (const k of Object.keys(SONGS)) {
@@ -220,12 +248,22 @@ const VERSIONS = { '': 'Original', '~r': 'Remix', '~n': 'Night' };
       swing: S.swing ? 0 : 0.12, arp: S.arp && [S.arp[0], rot(S.arp[1], 2), ...S.arp.slice(2)] });
     SONGS[k + '~n'] = Object.assign({}, S, { tune: k, vary: 0.1, bpm: Math.round(S.bpm * 0.8), lead: S.lead === 'epiano' ? 'celesta' : 'epiano', bells: null, pad: (S.pad || 0.02) * 1.5,
       arp: S.arp && [S.arp[0] === 'harp' ? 'celesta' : 'harp', ...S.arp.slice(1)], drums: quiet ? {} : { brush: '....x.......x...', shaker: S.drums.shaker || '..x...x...x...x.' } });
+    // Electro: the same tune as club music: four on the floor, a clap and snare on two and four, open hats on the off
+    // beat, an off-beat sub bass, a supersaw on the melody, the place's own instrument plucking 16ths, the pads pumping
+    // on the kick, and an 8-bar build and drop (a riser and a snare roll, then a crash)
+    const arpI = S.arp ? S.arp[0] : 'harp', pluck = ['piano', 'harpsi', 'celesta', 'vibes', 'kalimba', 'marimba', 'harp', 'guitar', 'banjo', 'sitar', 'oud', 'pan'].includes(arpI) ? arpI : 'harp';
+    SONGS[k + '~e'] = Object.assign({}, S, { tune: k, vary: 0.18, bpm: clamp(Math.round(S.bpm * 1.3), 118, 132), swing: 0, sparse: false, lead: 'supersaw', counter: S.lead === 'flute' ? 'violin' : S.lead,
+      arp: [pluck, '0402040204020402'], bass: '..R...R...R...RO', bassInst: 'subbass', pad: (S.pad || 0.02) * 1.3, pump: 0.6, build: true, bells: S.bells,
+      drums: { kick: 'x...x...x...x...', clap: '....x.......x...', snare: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', ohat: '..x...x...x...x.' } });
+    // Drive: the band as it is, over an electronic kit, quicker, with a lighter pump and the build and drop
+    SONGS[k + '~d'] = Object.assign({}, S, { tune: k, vary: 0.24, bpm: clamp(Math.round(S.bpm * 1.15), 96, 128), pump: 0.3, build: true, lead: quiet ? 'sqlead' : S.lead,
+      drums: { kick: quiet ? 'x.......x.......' : 'x...x...x...x..x', snare: '....x.......x...', clap: quiet ? '............x...' : '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', ohat: '..............x.' } });
   }
 }
 // a song's name in the jukebox: the place it belongs to, and the version
-const songBase = k => k.split('~')[0];
+const songBase = k => k.split('~')[0].split('@')[0];
 const songTitle = k => { const b = songBase(k); return b === 'town' ? 'Rusty Town' : b === 'boss' ? 'Boss Fight' : (THEMES[b] && THEMES[b].name) || b; };
-const songVersion = k => VERSIONS[k.slice(songBase(k).length)] || 'Original';
+const songVersion = k => VERSIONS[k.slice(songBase(k).length).split('@')[0]] || 'Original';
 // compose the melody: two 4-bar phrases (A and B), stepping through the scale around the chord tones, landing on the
 // chord on strong beats and coming home to the root at the end of B. Seeded from the song's name, so it never changes.
 // A version keeps its song's tune (S.tune) and bends a share of the off-beat notes a step up or down (S.vary).
@@ -289,9 +327,18 @@ function musicSong() {
   const lv = G.level; if (!lv || G.mode === 'menu' && !G.sim) return 'town';
   if (lv.hub) return hubSong();
   if (lv.boss) return 'boss';
-  // a chapter's even-numbered levels play the remix
-  const n = +(/(\d+)$/.exec(lv.id || '') || [])[1];
-  return SONGS[lv.theme] ? lv.theme + (n && n % 2 === 0 && SONGS[lv.theme + '~r'] ? '~r' : '') : 'town';
+  // each level of a chapter plays its own take on the chapter's tune: the original, the remix, Electro, Drive, in turn,
+  // and a little higher or lower each time round (level n: a version, and a key nudge)
+  const n = +(/(\d+)$/.exec(lv.id || '') || [])[1] || (lv.n || 1);
+  return SONGS[lv.theme] ? levelSong(lv.theme, n) : 'town';
+}
+const LV_TAKES = ['', '~r', '~e', '~d'], LV_KEYS = [0, 0, 2, -1, 3, -2, 1];
+function levelSong(th, n) {
+  const v = LV_TAKES[(n - 1) % LV_TAKES.length], nudge = LV_KEYS[(n - 1) % LV_KEYS.length], base = th + v;
+  if (!SONGS[base]) return th; if (!nudge) return base;
+  const id = base + '@' + nudge;
+  if (!SONGS[id]) SONGS[id] = Object.assign({}, SONGS[base], { tune: SONGS[base].tune || th, key: SONGS[base].key + nudge, hidden: true });
+  return id;
 }
 function music() {
   if (!AU.ctx) return;
@@ -300,6 +347,7 @@ function music() {
     // a lowpass on the band, wide open until Rusty is down to his last drop of oil (then the world goes muffled)
     MUS.lpf = AU.ctx.createBiquadFilter(); MUS.lpf.type = 'lowpass'; MUS.lpf.frequency.value = 20000; MUS.lpf.Q.value = 0.9;
     MUS.bus.connect(MUS.lpf); MUS.lpf.connect(AU.musGain);
+    MUS.duck = AU.ctx.createGain(); MUS.duck.gain.value = 1; MUS.duck.connect(MUS.bus);
     // a soft hall for the music (longer and smoother than the sound effects' metal room)
     const sr = AU.ctx.sampleRate, L = Math.floor(sr * 2.4), ir = AU.ctx.createBuffer(2, L, sr);
     for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < L; i++) { lp += 0.35 * ((Math.random() * 2 - 1) - lp); x[i] = lp * Math.pow(1 - i / L, 2.6); } }
@@ -350,9 +398,15 @@ function musStep(S, i, t0, spb) {
     }
   }
   // bass
-  const b = S.bass[st]; if (b && b !== '.') { const m = chord[0] - 24 + (b === '5' ? 7 : b === 'O' ? 12 : 0); mPlay(mNote('bass', m), t, busy ? 0.5 : 0.35, 0, 0, 0.05); }
+  // the build and drop (Electro and Drive): over the last bar of every eight the kick and bass hold back, a riser
+  // sweeps up and the snare rolls in faster and faster; the next bar lands with a crash
+  const sec = bar % 8, building = S.build && busy && sec === 7, drop = S.build && busy && sec === 0 && st === 0 && bar > 0;
+  if (drop) mHit('crash', t, 0.32, 0, 0, 0.4);
+  if (building && st === 0) riser(t, spb * 16, 0.07);
+  if (building && (st >= 12 || (st >= 8 && st % 2 === 0) || st % 4 === 0)) mHit('snare', t, 0.12 + st * 0.016, 0, 1 + st * 0.012, 0.15);
+  const b = S.bass[st]; if (b && b !== '.' && !building) { const m = chord[0] - 24 + (b === '5' ? 7 : b === 'O' ? 12 : 0); if (S.bassInst) mLive(S.bassInst, m + 12, t, spb * 1.6, (busy ? 0.24 : 0.16)); else mPlay(mNote('bass', m), t, busy ? 0.5 : 0.35, 0, 0, 0.05); }
   // drums (lighter in town and menus)
-  for (const k in S.drums) { const p = S.drums[k]; if (p[st] === 'x' && (busy || k === 'brush' || k === 'shaker' || (k === 'kick' && st === 0))) mPlay(mDrum(k), t, (k === 'kick' ? 0.75 : k === 'hat' ? 0.22 : k === 'shaker' ? 0.25 : 0.45) * (busy ? 1 : 0.6), k === 'hat' ? 0.3 : k === 'shaker' ? -0.3 : 0, k === 'hat' ? 1 + (st % 4) * 0.02 : 0, k === 'snare' || k === 'clap' ? 0.25 : 0.05); }
+  for (const k in S.drums) { const p = S.drums[k]; if (p[st] !== 'x' || (building && (k === 'kick' || k === 'snare' || k === 'clap'))) continue; if (k === 'kick' && (busy || st === 0)) pump(t, S.pump || 0.12, spb); if ((busy || k === 'brush' || k === 'shaker' || (k === 'kick' && st === 0))) mHit(k, t, (DRUM_VOL[k] || 0.45) * (k === 'hat' && st % 4 ? 0.6 : 1) * (busy ? 1 : 0.6), k === 'hat' ? 0.3 : k === 'shaker' ? -0.3 : 0, k === 'hat' ? 1 + (st % 4) * 0.02 : 0, k === 'snare' || k === 'clap' ? 0.25 : 0.05); }
   // the melody: A, A, B, then a bar or two of breathing room (in levels; in town only now and then)
   const section = (bar >> 2) % 4, mel = section === 2 ? MUS.mel.B : section === 3 ? null : MUS.mel.A;
   if (mel && (busy || section === 2)) for (const n of mel) if (n.bar === bar % 4 && n.st === st) {
@@ -366,6 +420,13 @@ function musStep(S, i, t0, spb) {
   layStep(S, st, t, spb, chord, deg);
 }
 
+// a riser: white noise through a band-pass sweeping up over len (the build before a drop)
+function riser(t, len, vol) {
+  const c = AU.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = AU.nbuf; s.loop = true;
+  f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(7000, t + len);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + len * 0.95); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.05);
+  s.connect(f); f.connect(g); g.connect(MUS.bus); const w = c.createGain(); w.gain.value = 0.4; g.connect(w); w.connect(MUS.verb); s.start(t); s.stop(t + len + 0.1);
+}
 /* ---------------- the music follows the game ----------------
    Every tick layWatch() reads the game (cheaply, and only in play) and decides what the band *wants*:
    - tense: Rusty is within a fifth of the way to the door (as the crow flies, so a last storey counts): 16th hats or a
@@ -419,13 +480,13 @@ function layStep(S, st, t, spb, chord, deg) {
   const a = LAY.amt;
   if (a.tense > 0 && MUS.busy) {
     const v = a.tense, perc = S.drums.hat ? 'hat' : 'shaker', has = (k, i) => S.drums[k] && S.drums[k][i] === 'x';
-    if (!has(perc, st)) mPlay(mDrum(perc), t, (st % 4 === 0 ? 0.2 : st % 2 ? 0.08 : 0.13) * v, perc === 'hat' ? 0.3 : -0.3, perc === 'hat' ? 1.06 : 0, 0.05);
-    if (st % 4 === 0 && !has('kick', st)) mPlay(mDrum('kick'), t, 0.5 * v, 0, 0, 0.05);
+    if (!has(perc, st)) mHit(perc, t, (st % 4 === 0 ? 0.2 : st % 2 ? 0.08 : 0.13) * v, perc === 'hat' ? 0.3 : -0.3, perc === 'hat' ? 1.06 : 0, 0.05);
+    if (st % 4 === 0 && !has('kick', st)) { mHit('kick', t, 0.5 * v, 0, 0, 0.05); pump(t, (S.pump || 0.12) * v, spb); }
     if (st % 2 === 0 && S.bass[st] === '.') mPlay(mNote('bass', chord[0] - 24 + (st % 4 === 2 ? 12 : 0)), t, 0.22 * v, 0, 0, 0.05);
     if (S.arp && st % 4 === 2) mPlay(mNote(S.arp[0], degMidi(S, deg + [7, 4, 6, 2][st >> 2], 1)), t, 0.08 * v, 0.4, 0, 0.4);
   }
   // a heartbeat: lub on the beat, dub a 16th after
-  if (a.low > 0 && st % 4 < 2) mPlay(mDrum('kick'), t, (st % 4 ? 0.32 : 0.55) * a.low, 0, st % 4 ? 0.72 : 0.62, 0);
+  if (a.low > 0 && st % 4 < 2) mHit('kick', t, (st % 4 ? 0.32 : 0.55) * a.low, 0, st % 4 ? 0.72 : 0.62, 0);
   // the boss's second half: horn swells on the bar, trumpet stabs pushing the off-beats
   if (a.p2 > 0 && MUS.song === 'boss' && MUS.busy) {
     if (st === 0) for (const d of [deg, deg + 2, deg + 4]) mLive('horn', degMidi(S, d, 1), t, spb * 5, 0.045 * a.p2);
@@ -438,18 +499,18 @@ function sting(kind) {
   if (!MUS.S || MUS.fading || !MUS.bus || !AU.ctx) return;
   const c = AU.ctx, t = Math.max(MUS.next, c.currentTime + 0.03), S = MUS.S, spb = 60 / S.bpm / 4, k = S.key;
   if (kind === 'wake') {   // a door slamming in a cathedral: a huge low hit, a low minor cluster, horns swelling up
-    mPlay(mDrum('kick'), t, 0.72, 0, 0.6, 0.3); mPlay(mDrum('tom'), t, 0.45, 0, 0.5, 0.45); mPlay(mDrum('ohat'), t, 0.22, 0, 0.7, 0.5);
+    mHit('kick', t, 0.72, 0, 0.6, 0.3); mHit('tom', t, 0.45, 0, 0.5, 0.45); mHit('ohat', t, 0.22, 0, 0.7, 0.5);
     mPlay(mNote('bass', k - 24), t, 0.4, 0, 0, 0.1); for (const m of [k - 12, k - 5, k]) mPlay(mNote('piano', m), t, 0.17, 0, 0, 0.5);
     for (const m of [k + 12, k + 15, k + 19]) mLive('horn', m, t, spb * 12, 0.06);
   } else if (kind === 'open') {   // a glint: the chord rising on the glockenspiel, and a clap
     const deg = S.prog[(MUS.step >> 4) % S.prog.length];
     [deg, deg + 2, deg + 4, deg + 7].forEach((d, i) => mPlay(mNote('glock', degMidi(S, d, 2)), t + i * spb, 0.075, 0.3 - i * 0.2, 0, 0.5));
-    mPlay(mDrum('clap'), t, 0.3, 0, 0, 0.3);
+    mHit('clap', t, 0.3, 0, 0, 0.3);
   } else if (kind === 'win') {   // ta-ta-ta-taaa, landing on the major (the Picardy third), the band dropping out for a bar
     const r = SONGS.boss.key; LAY.hushT = t + spb * 16;
     [0, 1, 2].forEach(i => mLive('trumpet', r + 19, t + i * spb * 1.33, spb * 1.1, 0.08));
     const T = t + spb * 4; mLive('trumpet', r + 24, T, spb * 8, 0.08); mLive('trumpet', r + 16, T, spb * 8, 0.06);
-    mPlay(mDrum('kick'), T, 0.8, 0, 0.8, 0.2); mPlay(mDrum('ohat'), T, 0.3, 0, 0.8, 0.5); mPlay(mNote('bass', r - 24), T, 0.5, 0, 0, 0.1);
+    mHit('kick', T, 0.8, 0, 0.8, 0.2); mHit('ohat', T, 0.3, 0, 0.8, 0.5); mPlay(mNote('bass', r - 24), T, 0.5, 0, 0, 0.1);
     for (const m of [r, r + 4, r + 7, r + 12]) mPlay(mNote('piano', m), T, 0.12, (m - r) * 0.03, 0, 0.5);
     [24, 28, 31, 36].forEach((d, i) => mPlay(mNote('glock', r + d), T + (i + 1) * spb, 0.06, 0.3, 0, 0.6));
   }
