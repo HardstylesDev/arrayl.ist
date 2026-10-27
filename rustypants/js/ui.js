@@ -480,7 +480,7 @@ function openEnd() {
   $('#endGears').textContent = `+${st.gears + style} ⚙`;
   const k = z.levels.indexOf(lv), nextLv = z.levels[k + 1];
   // beating a boss for the first time plays the chapter's ending
-  const after = then => { if (lv.boss && first && z.outro && STORIES[z.outro]) playStory(z.outro, then); else then(); };
+  const after = then => { if (lv.boss && first && z.outro && STORIES[z.outro]) playStory(z.outro, () => sagaOutro(z.outro, then)); else then(); };   // (js/saga2.js: some endings lead on)
   $('#btnNext').textContent = nextLv ? 'Next ▶' : 'Hub ▶';
   $('#btnNext').onclick = () => { SFX.click(); after(() => nextLv ? startLevel(nextLv) : backToHub(z.door)); };
   $('#btnEndMap').onclick = () => { SFX.click(); after(() => backToHub(z.door)); };

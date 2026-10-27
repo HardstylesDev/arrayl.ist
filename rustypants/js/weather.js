@@ -218,7 +218,8 @@ STORIES.sleep = () => {
   const C = wxClock(), N = WEATHER.sleep || sleepNext(), from = WX_TIMES[C.p] || 'day', to = WX_TIMES[N.p];
   // the scene shows the real sky: as it is now until the screen goes dark, then the new hour and weather
   const show = (time, kind) => Object.assign(WEATHER, { on: true, th: 'meadow', time, kind, rain: kind === 'clear' ? 0 : 1, storm: kind === 'storm' ? 1 : 0 });
-  const company = SAVE.seen.ending ? 'nutsy' : null, cin = SAVE.seen.cinder1 && !SAVE.seen.out12;
+  // (Nutsy is home once he is rescued, and not between walking out in chapter 7 and coming back in chapter 13)
+  const company = SAVE.seen.ending && !(SAVE.seen.ch7 && !SAVE.seen.ch13) ? 'nutsy' : null, cin = SAVE.seen.cinder1 && !SAVE.seen.out12;
   const L = seq(0.8, company ? [
     ['nutsy', N.until === 'morning' ? 'Night night, Rusty. Wake me if a harvester comes.' : 'A nap? In the MIDDLE of the day? …Scoot over.'],
     ['rusty', 'Zzz…'],

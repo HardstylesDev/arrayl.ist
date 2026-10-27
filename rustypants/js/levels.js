@@ -302,7 +302,7 @@ function bumperArena(b, n) {
 function lavaShaft(b, h) {
   b.cp(-20); b.flat(200).sign(-100, -210, SIGN('A shaft. The floor is very hot. And… is it getting closer? CLIMB!'));
   const X = b.x, Y = b.y;
-  b.block(-40, -h - 300, 40, h + 300, 'plate');
+  b.block(-40, -h - 300, 40, h + 300 - 142, 'plate');   // (its foot 142 up, like a chimney's: you walk in under it)
   b.flat(460);
   const n = Math.ceil(h / 120);
   for (let k = 1; k <= n; k++) b.platform(k % 2 ? -420 : -230, -k * (h / n) + 10, 180);
@@ -311,6 +311,7 @@ function lavaShaft(b, h) {
   b.cp(-120);   // (made it: a checkpoint)
   return b;
 }
+Object.assign(RustyPants.pieces, { lavaShaft, boulderRun });   // (the story's escape from the Furnace uses them: js/saga2.js)
 // a lift ride with an ambush: scrap keeps dropping in while you go up
 function ambushLift(b, h) {
   b.flat(120).sign(-60, -210, SIGN('A long ride up. Hold on to your pants: we are not alone.'));

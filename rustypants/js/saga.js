@@ -735,8 +735,8 @@ function commStep(dt) {
   }
 }
 const met = () => !!SAVE.seen.cinder1, rescued = () => !!SAVE.seen.ending, betrayed = () => !!SAVE.seen.finale;
-// who gives a tip: Cinder once you have met him (until the end of act one), Gramps before that
-const tipper = () => met() ? 'cinder' : 'gramps';
+// who gives a tip: Gramps at first, Cinder once you have met him, Gramps again once Cinder has turned (act two's end)
+const tipper = () => met() && !SAVE.seen.out12 ? 'cinder' : 'gramps';
 const near = (s, test, d) => s.foes.some(f => !f.dead && test(f) && Math.abs(f.x - s.P.x) < (d || 700) && Math.abs(f.y - s.P.y) < 400);
 const COMMS = [
   // Gramps on his old radio, in Green Valley

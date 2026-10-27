@@ -388,6 +388,9 @@ console.log('physics');
   ok(holes === 0, `Treetop Tumble: the chimney's outer wall is solid all the way up (${holes} gaps)`);
   const girders = s.L.chains.filter(c => c.kind === 'oneway' && c.pts[0][0] >= 130 && c.pts[0][0] <= 160 && c.pts[0][1] < -1800 && c.pts[0][1] > -2300).length;
   ok(girders >= 1, `   and a girder halfway up to land on (${girders})`);
+  // a lava shaft's plate hangs above the floor, so you can walk in under it (The Forge's could not be got into at all)
+  const f = new Sim(LEVELS.find(l => l.id === 'mo3'), {}), h = f.L.haz.find(q => q.rise), fy = h.y0 - 60, px = h.x1 + 20;
+  ok(!f.ray(px + 60, fy - 40, px - 60, fy - 40), `The Forge: you can walk in under the lava shaft's plate`);
 }
 
 // dying in a boss arena puts you back inside it, against a boss at full health (not outside a locked shutter)

@@ -88,6 +88,7 @@ const CHEATS = {
   turbo:   { code: 'TURBOPANTS', name: 'Turbo Pants', tip: 'Much faster running.', play: true },
   open:    { code: 'OPENSESAME', name: 'Open Sesame', tip: 'Every chapter and level unlocked.' },
   bighead: { code: 'BIGHEAD',    name: 'Big Head', tip: 'Exactly what it says.' },
+  reel:    { code: 'POPCORN',    name: 'Popcorn', tip: 'Every cutscene unlocked in the theater, seen or not.' },
   gears:   { code: 'GEARRAIN',   name: 'Gear Rain', tip: '+1000 gears.', once: true },
 };
 const cheatOn = k => !!SAVE.cheats.on[k];

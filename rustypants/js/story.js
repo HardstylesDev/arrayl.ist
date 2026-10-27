@@ -1633,7 +1633,7 @@ function openTheater(from) {
   G.mode = 'menu'; show('theater');
   const box = $('#thList'); box.textContent = '';
   for (const s of THEATER) {
-    const open = !!SAVE.seen[s.id];
+    const open = !!SAVE.seen[s.id] || cheatOn('reel');   // (the Popcorn cheat opens them all)
     const b = document.createElement('button'); b.className = 'thcard' + (open ? '' : ' locked');
     b.innerHTML = `<b>${open ? s.name : '???'}</b><small>${open ? s.sub : 'Keep playing to unlock'}</small>`;
     b.onclick = () => { auInit(); if (!open) { SFX.deny(); return; } SFX.click(); playStory(s.id, () => openTheater()); };

@@ -68,7 +68,7 @@ function hubDoors(sim) {
       it.pips = z.levels.map(l => (l.boss ? 'b' : 'l') + (lvDone(l) ? 1 : 0));
       it.sub = it.locked ? `beat ${ZONES[z.i - 1].levels[ZONES[z.i - 1].levels.length - 1].name} to open` : done === z.levels.length ? '★ all clear' : `${done} / ${z.levels.length}`;
     } else if (it.id === 'shop') it.sub = `⚙ ${SAVE.gears}`;
-    else if (it.id === 'theater') { it.locked = !Object.keys(SAVE.seen).length; it.sub = ''; }
+    else if (it.id === 'theater') { it.locked = !Object.keys(SAVE.seen).length && !cheatOn('reel'); it.sub = ''; }
     else if (it.id === 'museum') it.sub = `🏺 ${relicCount()} / ${RELIC_TOTAL}`;
     else if (it.id === 'rush') { const n = rushList().length; it.locked = n < 2; it.sub = it.locked ? 'beat 2 bosses to open' : SAVE.rush ? `best ${fmtT(SAVE.rush.time)} (${SAVE.rush.n})` : `${n} bosses`; }
     else if (it.id === 'daily') { const b = SAVE.daily[dayKey()]; it.sub = b ? `today ${fmtT(b)}` : 'a new one today'; }
