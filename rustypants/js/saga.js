@@ -726,11 +726,11 @@ function commHide() { if (COMM.el) COMM.el.classList.remove('on'); document.body
 function commStep(dt) {
   if (!COMM.cur) { if (COMM.q.length) { const nx = COMM.q.shift(); if (nx[0] === 'rusty' && COMM.q.length) { const o = COMM.q.find(l => l[0] !== 'rusty'); if (o) { COMM.other = o[0]; commFace(commEl().querySelector('.cface.r'), o[0]); } } commShow(nx); } return; }
   const [who, text] = COMM.cur, before = Math.floor(COMM.chars);
-  COMM.t += dt; COMM.chars = Math.min(text.length, COMM.chars + dt * 40);
+  COMM.t += dt; COMM.chars = Math.min(text.length, COMM.chars + dt * voiceRate(who));
   const now = Math.floor(COMM.chars);
-  if (now > before && now % 3 === 0 && /\S/.test(text[now - 1] || '')) tone(CAST[who].voice * (0.9 + Math.random() * 0.25), 0.035, 'square', 0.014, 1, 0, 0);
+  for (let k = before; k < now; k++) voiceBlip(who, text, k, 0.55);   // (each caller in their own voice, a bit quieter: it is a radio)
   COMM.el.querySelector('p').textContent = text.slice(0, now);
-  if (COMM.t > text.length / 40 + 1.5 + text.length / 60) {
+  if (COMM.t > text.length / voiceRate(who) + 1.5 + text.length / 60) {
     if (COMM.q.length) { const nx = COMM.q.shift(); commShow(nx); } else commHide();
   }
 }

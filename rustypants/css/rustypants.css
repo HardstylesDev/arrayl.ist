@@ -458,3 +458,7 @@ body.comm #hint{top:184px}
 body.touch #comm{top:56px;transform:translate(-50%,0) scale(.82);transform-origin:top center}
 body.touch #comm:not(.on){transform:translate(-50%,-14px) scale(.82)}
 body.photo #comm{display:none!important}
+/* ---------- movie mode: its button on the theater's header, and Stop over the film ---------- */
+#btnMovie{margin-left:auto}
+#btnMovieStop{display:none;position:absolute;right:110px;top:calc(7vh + 10px);z-index:2;font-size:14px}
+body.movie #btnMovieStop{display:block}

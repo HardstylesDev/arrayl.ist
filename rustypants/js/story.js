@@ -45,6 +45,55 @@ const once = (name, t0) => { if (STORY.t >= t0 && !STORY.fx[name]) { STORY.fx[na
 
 /* ---------------- the cast ---------------- */
 // Rusty in a few poses (all built on the in-game stick figure)
+/* ---------------- voices ----------------
+   Everybody talks in blips, each in a voice of their own: f the middle of their pitch, wave the sound, spread how far
+   their pitch wanders (each letter always lands on the same note, so a word always sounds the same), rate how fast they
+   type out (letters a second), len how long a blip rings, every how many letters blip, slide what a blip does (above 1
+   rises, below falls), and extras: vib (a second voice a touch off, for a wobble or a buzz), echo (a quieter repeat),
+   hiss (a puff of noise with it: steam, sparks, bubbles), q (a question mark lifts the end of a line). */
+const VOICES = {
+  rusty:  { f: 520, wave: 'square', spread: 0.22, rate: 44, len: 0.045, every: 2, slide: 1.05 },
+  nutsy:  { f: 980, wave: 'square', spread: 0.34, rate: 56, len: 0.032, every: 2, slide: 1.25 },
+  gramps: { f: 250, wave: 'triangle', spread: 0.14, rate: 32, len: 0.07, every: 3, slide: 0.94, vib: 1.03 },
+  chrome: { f: 220, wave: 'sawtooth', spread: 0.07, rate: 40, len: 0.05, every: 2, slide: 1, vol: 0.016 },
+  gilt:   { f: 175, wave: 'sine', spread: 0.05, rate: 33, len: 0.09, every: 3, slide: 0.98, echo: 0.07, vol: 0.05 },
+  cinder: { f: 410, wave: 'square', spread: 0.16, rate: 50, len: 0.028, every: 2, slide: 0.9, hiss: 3200 },
+  penny:  { f: 300, wave: 'sawtooth', spread: 0.24, rate: 46, len: 0.04, every: 2, slide: 1.1, vol: 0.016 },
+  mower:  { f: 160, wave: 'sawtooth', spread: 0.05, rate: 30, len: 0.08, every: 3, slide: 1, vib: 1.5 },
+  king:   { f: 140, wave: 'square', spread: 0.2, rate: 48, len: 0.05, every: 2, slide: 0.92 },
+  press:  { f: 120, wave: 'square', spread: 0.08, rate: 54, len: 0.04, every: 2, slide: 1, hiss: 1400 },
+  hank:   { f: 150, wave: 'sawtooth', spread: 0.12, rate: 46, len: 0.05, every: 2, slide: 1, vib: 1.06 },
+  yeti:   { f: 110, wave: 'sine', spread: 0.1, rate: 36, len: 0.08, every: 3, slide: 1, echo: 0.05 },
+  kraken: { f: 140, wave: 'triangle', spread: 0.25, rate: 38, len: 0.07, every: 2, slide: 0.8, hiss: 700 },
+  baron:  { f: 170, wave: 'sawtooth', spread: 0.18, rate: 42, len: 0.06, every: 2, slide: 1.1, echo: 0.09 },
+  drill:  { f: 180, wave: 'square', spread: 0.12, rate: 58, len: 0.03, every: 2, slide: 1, vib: 1.8 },
+  owl:    { f: 340, wave: 'triangle', spread: 0.2, rate: 36, len: 0.09, every: 3, slide: 0.75 },
+  knight: { f: 200, wave: 'triangle', spread: 0.15, rate: 40, len: 0.06, every: 2, slide: 1, echo: 0.06 },
+  golem:  { f: 90, wave: 'sine', spread: 0.1, rate: 24, len: 0.14, every: 3, slide: 0.9, hiss: 500 },
+  idol:   { f: 100, wave: 'sine', spread: 0.08, rate: 24, len: 0.14, every: 3, slide: 1, echo: 0.12 },
+  bee:    { f: 700, wave: 'square', spread: 0.2, rate: 56, len: 0.035, every: 2, slide: 1, vib: 1.04 },
+  angler: { f: 130, wave: 'sine', spread: 0.3, rate: 34, len: 0.09, every: 2, slide: 0.7, hiss: 900 },
+  ghost:  { f: 420, wave: 'sine', spread: 0.25, rate: 34, len: 0.11, every: 3, slide: 1.2, vib: 1.02, echo: 0.1 },
+  rex:    { f: 260, wave: 'square', spread: 0.3, rate: 52, len: 0.04, every: 2, slide: 1.15 },
+  sheriff: { f: 150, wave: 'triangle', spread: 0.12, rate: 28, len: 0.08, every: 3, slide: 0.88 },
+  goon:   { f: 130, wave: 'square', spread: 0.06, rate: 44, len: 0.04, every: 2, slide: 1, vib: 1.5 },
+  static: { f: 90, wave: 'sawtooth', spread: 0.4, rate: 40, len: 0.03, every: 2, slide: 1, hiss: 5000 },
+};
+const voiceOf = who => VOICES[who] || { f: (CAST[who] && CAST[who].voice) || 300, wave: 'square', spread: 0.2, rate: 42, len: 0.045, every: 2, slide: 1 };
+const voiceRate = who => voiceOf(who).rate;
+// one blip for the letter at text[i] (vol: 1 in a cutscene, quieter on the intercom)
+function voiceBlip(who, text, i, vol) {
+  const V = voiceOf(who), ch = text[i] || '';
+  if (!/[a-z0-9]/i.test(ch) || i % V.every) return;
+  const code = ch.toLowerCase().charCodeAt(0), step = ((code * 7) % 9) - 4, loud = /[A-Z]/.test(ch) && text.slice(Math.max(0, i - 2), i + 3) === text.slice(Math.max(0, i - 2), i + 3).toUpperCase();
+  // a question lifts the last few blips of a line; shouting (capitals) is louder and a little higher
+  const ask = /\?\s*$/.test(text) && i > text.length - 6, f = V.f * (1 + step * V.spread / 4) * (loud ? 1.12 : 1) * (ask ? 1.25 : 1);
+  const v = (V.vol || 0.025) * (vol === undefined ? 1 : vol) * (loud ? 1.5 : 1), vowel = 'aeiou'.includes(ch.toLowerCase()) ? 1.3 : 1;
+  tone(f, V.len * vowel, V.wave, v, ask ? 1.2 : V.slide, 0, 0);
+  if (V.vib) tone(f * V.vib, V.len * vowel, V.wave, v * 0.6, V.slide, 0, 0);
+  if (V.echo) tone(f, V.len * vowel, V.wave, v * 0.4, V.slide, V.echo, 0);
+  if (V.hiss && Math.random() < 0.5) noise(V.len * 1.2, v * 1.4, V.hiss, 0, 1.5, 'bandpass', 0.4);
+}
 function rustyPose(kind, t) {
   const p = standPose();
   if (kind === 'run') {
@@ -1557,12 +1606,12 @@ function storyUpdate(dt) {
   if (i !== STORY.line) { STORY.line = i; STORY.chars = 0; if (i >= 0) { const who = L[i][1]; $('#dlgName').textContent = CAST[who].name; drawPortrait($('#dlgWho'), who); $('#dlg').classList.add('on'); } }
   if (i >= 0) {
     const text = L[i][2], before = Math.floor(STORY.chars);
-    STORY.chars = Math.min(text.length, STORY.chars + dt * 42);
+    STORY.chars = Math.min(text.length, STORY.chars + dt * voiceRate(L[i][1]));   // (everybody talks at their own speed)
     const now = Math.floor(STORY.chars);
-    if (now > before && now % 2 === 0 && /\S/.test(text[now - 1] || '')) tone(CAST[L[i][1]].voice * (0.9 + Math.random() * 0.25), 0.045, 'square', 0.025, 1, 0, 0);
+    for (let k = before; k < now; k++) voiceBlip(L[i][1], text, k, 1);
     $('#dlgText').textContent = text.slice(0, now);
     // the speaker stops talking a little after their line is typed out
-    STORY.talk = STORY.chars < text.length || STORY.t - L[i][0] < text.length / 42 + 0.4 ? L[i][1] : null;
+    STORY.talk = STORY.chars < text.length || STORY.t - L[i][0] < text.length / voiceRate(L[i][1]) + 0.4 ? L[i][1] : null;
     const nextAt = L[i + 1] ? L[i + 1][0] : D.title ? D.title[0] : D.len;
     if (STORY.t > nextAt - 0.05 && STORY.chars < text.length) STORY.chars = text.length;
   }
