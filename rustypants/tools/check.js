@@ -393,6 +393,17 @@ console.log('physics');
   ok(!f.ray(px + 60, fy - 40, px - 60, fy - 40), `The Forge: you can walk in under the lava shaft's plate`);
 }
 
+{ // Kung Fu (Rusty's, after Witchwood): jabs scrap a beetle, and DOWN + attack in the air is a diving kick that lands
+  const s = new Sim(track(b => { b.flat(200); b.beetle(80, 10); b.flat(2000); }), { guns: { kungfu: true } }), f = s.foes[0]; s.P.gun = 'kungfu';
+  for (let i = 0; i < 3 / DT && !f.dead; i++) { s.P.x = Math.min(s.P.x, f.x - 40); s.step(inp({ fire: true, aim: 0 })); s.ev.length = 0; }
+  ok(f.dead && !WEAPONS.kungfu.mag, 'Kung Fu: jabs scrap a beetle (and never need a reload)');
+  const d = new Sim(track(b => { b.flat(400); b.beetle(0, 10); b.flat(2000); }), { guns: { kungfu: true } }), g = d.foes[0]; d.P.gun = 'kungfu';
+  d.P.x = g.x; d.P.y = g.y - 300; d.P.g = null; d.P.air = 0.5; let stomp = false;
+  for (let i = 0; i < 1.5 / DT; i++) { d.step(inp({ down: true, fire: true })); if (d.ev.some(e => e.k === 'flamestomp' && !e.fire)) stomp = true; d.ev.length = 0; }
+  ok(stomp && g.dead, `Kung Fu: Rusty's diving kick lands and scraps what is under him (${stomp}, ${g.dead})`);
+  ok(GUNS_T.includes('kungfu') && WEAPONS.kungfu.story, '   and it is not for sale (the story gives it)');
+}
+
 // dying in a boss arena puts you back inside it, against a boss at full health (not outside a locked shutter)
 // the heavy guns: the rifle and minigun shred a beetle, one rocket clears a group of three, and a rocket at your feet
 // throws you high without hurting you

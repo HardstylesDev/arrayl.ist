@@ -96,7 +96,7 @@ STORIES.ch7 = () => {
       if (once('kr', kr)) { SFX.roar && SFX.roar(); STORY.shake = 10; }
       bossProp('ceo', -520, 0, { cy: -230 + Math.sin(t * 2) * 8, who: 'chrome' });
       // Nutsy, hurt, turns and walks off into the rain
-      if (t < leave + 2.4) nutsy(t < leave ? -60 : ease(-60, -1100, leave, leave + 2.4, t), 0, { face: t < leave ? -1 : -1 });
+      if (t < leave + 2.4) nutsy(t < leave ? -60 : runOff(-60, leave, t, -1, 420), 0, { face: t < leave ? -1 : -1 });
       rusty(-240, 0, t > T(2) && t < T(6) ? 'point' : t > T(7) && t < T(10) ? 'sad' : t > kr ? 'stand' : 'stand', { face: t > leave + 0.4 && t < T(8) ? -1 : 1 });
       cinder(-420, 0, { stance: t > T(8) && t < T(9) ? 'arms' : 'arms', face: 1, flame: 0.4 });
       emote('nutsy', '!', T(3), T(4)); emote('nutsy', 'dots', T(6), T(7)); emote('rusty', 'dots', T(9) + 0.6, kr);
@@ -192,7 +192,7 @@ STORIES.epilogue = () => {
         const out = t > f1 + 0.25;
         gramps(out ? 120 : ease(160, 120, 1.8, 2.6, t), 0, { face: -1 });
         if (out && t > TC(4)) heartcoil(60, -74, t, 0);
-        rusty(t < walk ? -60 : ease(-60, -900, walk, walk + 3, t), 0, t > walk ? 'run' : out && t > TC(0) && t < TC(2) ? 'sad' : out && t > TC(5) ? 'shock' : t < 1.2 ? 'run' : 'crouch', { face: t > walk ? -1 : 1 });
+        rusty(t < walk ? -60 : runOff(-60, walk, t, -1), 0, t > walk ? 'run' : out && t > TC(0) && t < TC(2) ? 'sad' : out && t > TC(5) ? 'shock' : t < 1.2 ? 'run' : 'sit', { face: t > walk ? -1 : 1 });
         cinder(-380, 0, { stance: 'arms', face: 1, flame: 0.3, look: out ? 0.2 : 0 });
         emote('gramps', 'dots', TC(6) + 0.8, C.end + 1); return;
       }
@@ -252,7 +252,7 @@ STORIES.penny2 = () => {
       stTimber(-300); stTimber(420); stLantern(-300, -262, t); stLantern(420, -262, t);
       penny(80, 0, { face: -1, look: t > T(5) ? 2 : -1 });
       if (t < past + 0.2) { ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = INK; ctx.lineWidth = 3; roundRect(ctx, 20, -60, 30, 22, 4); ctx.fill(); ctx.stroke(); }
-      rusty(t < 2.4 ? ease(-700, -160, 0.4, 2.4, t) : t < past ? -160 : ease(-160, 1000, past, past + 3.2, t), 0, t < 2.4 || t > past ? 'run' : 'stand', { face: 1 });
+      rusty(t < 2.4 ? ease(-700, -160, 0.4, 2.4, t) : t < past ? -160 : runOff(-160, past, t, 1, 450), 0, t < 2.4 || t > past ? 'run' : 'stand', { face: 1 });
       cinder(t < 2.8 ? ease(-900, -340, 0.6, 2.8, t) : t < T(5) - 0.6 ? -340 : ease(-340, 230, T(5) - 0.6, T(5) + 0.4, t), 0, { run: t < 2.8 || (t > T(5) - 0.6 && t < T(5) + 0.4), stance: t > T(5) ? 'arms' : 'guard', face: 1, flame: t > T(7) ? 0.9 : 0.4 });
       emote('penny', 'dots', T(2), T(3)); emote('penny', 'angry', T(6), T(7)); emote('cinder', 'dots', T(8) + 1.4, L.end + 1.6);
     } };
@@ -326,7 +326,7 @@ STORIES.lesson = () => {
       const down = t > hit1 && t < T(2), counter = t > hit2 - 0.2 && t < hit2 + 0.5, knocked = t > hit2 && t < T(7);
       // Cinder throws a punch; the first time Rusty goes down, the second time he ducks it and hits back
       cinder(knocked ? ease(120, 200, hit2, hit2 + 0.3, t) : 120, 0, { stance: knocked ? 'stand' : t > T(9) ? 'stand' : 'guard', face: -1, punch: (t > hit1 - 0.15 && t < hit1 + 0.2) || (t > hit2 - 0.4 && t < hit2 - 0.1) ? 1 : 0, flame: 0.8 });
-      rusty(-60, down ? 0 : 0, down ? 'sad' : counter ? 'point' : t > T(7) && t < T(8) ? 'cheer' : t < hit2 - 0.4 && t > T(5) ? 'crouch' : 'stand', { face: 1, rot: down ? -0.5 : 0 });
+      rusty(-60, down ? 0 : 0, down ? 'sit' : counter ? 'point' : t > T(7) && t < T(8) ? 'cheer' : t < hit2 - 0.4 && t > T(5) ? 'kneel' : 'stand', { face: 1, rot: down ? -0.5 : 0 });
       if (once('h1', hit1)) { SFX.punch(); STORY.shake = 6; }
       if (once('h2', hit2)) { SFX.punch(); SFX.flamejump(); STORY.shake = 10; sparks(80, -80, 16, 0, 1.4, 420, '#ffd23f'); }
       emote('cinder', 'dots', T(11) + 1, L.end + 1.6);
@@ -386,7 +386,7 @@ STORIES.out11 = () => {
       stBanner(-380, -560, t); stBanner(620, -560, t); stTorch(-560, -250, t); stTorch(-40, -250, t); stTorch(560, -250, t);
       bossProp2('knight', 420, 0, { st: 'daze', shield: 2, who: 'knight' });
       rusty(-160, 0, 'stand', { face: 1 });
-      cinder(t < T(2) + 1 ? -330 : ease(-330, -1000, T(2) + 1, T(2) + 3.4, t), 0, { stance: 'stand', face: t > T(2) + 1 ? -1 : 1, run: t > T(2) + 1, look: t > T(1) && t < T(2) ? 0.3 : 0 });
+      cinder(t < T(2) + 1 ? -330 : runOff(-330, T(2) + 1, t, -1, 420), 0, { stance: 'stand', face: t > T(2) + 1 ? -1 : 1, run: t > T(2) + 1, look: t > T(1) && t < T(2) ? 0.3 : 0 });
       stTicketDrop(400, -320, T(3) - 1, -130);
       emote('cinder', 'dots', T(1) + 1.6, T(2) + 1);
     } };
@@ -487,7 +487,7 @@ STORIES.act2end = () => {
       camKeys(this.cam, t); sceneRain(4);
       stLava(400, 900, t);
       // he drags himself out of a vent in the rock, scorched, and sits in the rain
-      rusty(t < 2.6 ? ease(260, -40, 0.4, 2.6, t) : -40, t < 2.6 ? ease(60, 0, 0.4, 2.6, t) : 0, t < 2.6 ? 'crouch' : 'sad', { face: -1 });
+      rusty(t < 2.6 ? ease(260, -40, 0.4, 2.6, t) : -40, t < 2.6 ? ease(60, 0, 0.4, 2.6, t) : 0, t < 2.6 ? 'kneel' : 'slump', { face: -1 });
       if (Math.random() < 0.05) steam(250, -10, 1, 0, -60);   // (from the vent he climbed out of)
       // the radio on his wrist crackles
       if (t > T(3) - 0.4 && t < L.end && Math.sin(t * 18) > 0) { ctx.fillStyle = '#7ff6ff'; ctx.beginPath(); ctx.arc(-70, -60, 4, 0, TAU); ctx.fill(); }
@@ -522,9 +522,18 @@ function sagaOutro(id, then) {
   if (id === 'out12' && !SAVE.seen.act2end) return startEscape();
   then();
 }
+// what the story gives you: after Cinder's lesson in Witchwood, Kung Fu (and a place in your hands, if there is room)
+function sagaGrants() {
+  if (!SAVE.seen.lesson || SAVE.guns.kungfu) return;
+  SAVE.guns.kungfu = true;
+  if (Array.isArray(SAVE.loadout) && SAVE.loadout.length < LOAD_MAX && !SAVE.loadout.includes('kungfu')) SAVE.loadout.push('kungfu');
+  saveGame();
+  setTimeout(() => hint(IN.touchMode ? 'Cinder taught you Kung Fu! Switch to it with ⇄; in the air, DOWN + attack is a diving kick.' : 'Cinder taught you Kung Fu! Press ] for it (or pick it at your locker); in the air, DOWN + attack is a diving kick.', 6), 1400);
+}
 // a quit escape comes first: start any later level and you are back in the Furnace
 const _sagaBefore2 = sagaBefore;
 sagaBefore = function (lv, go) {
+  sagaGrants();
   if (lv !== ESCAPE && lv.zone >= 12 && SAVE.seen.out12 && !SAVE.seen.act2end && !lv.custom && !lv.daily) { startEscape(); return true; }
   return _sagaBefore2(lv, go);
 };

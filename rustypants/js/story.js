@@ -105,6 +105,10 @@ function rustyPose(kind, t) {
   else if (kind === 'point') { Object.assign(p, { lean: 0.12, arms: [[1.55, 0], [-0.3, 0.4]], legs: [[0.35, 0.1], [-0.3, 0.1]] }); }
   else if (kind === 'cheer') { const b = Math.abs(Math.sin(t * 6)); Object.assign(p, { hipY: -12 - b * 8, arms: [[2.5 + b * 0.2, 0.3], [-2.5 - b * 0.2, -0.3]], legs: [[0.25, 0.3 * b], [-0.25, 0.3 * b]] }); }
   else if (kind === 'crouch') { Object.assign(p, { lean: 0.35, hipY: 2, legs: [[1.25, 2.3], [0.9, 2.0]], arms: [[1.2, 0.6], [0.6, 0.8]] }); }
+  // sitting on the ground (hips down on it, knees up, arms resting on them), down on one knee, and sitting slumped
+  else if (kind === 'sit') { Object.assign(p, { lean: -0.04 + Math.sin(t * 1.4) * 0.015, hipY: 18, legs: [[1.95, 1.05], [1.75, 0.95]], arms: [[1.35, 0.55], [1.15, 0.65]], head: 0.08 }); }
+  else if (kind === 'kneel') { Object.assign(p, { lean: 0.14, hipY: 4, legs: [[1.5, 1.5], [-0.15, -1.35]], arms: [[0.9, 0.7], [0.2, 0.3]], head: 0.2 }); }
+  else if (kind === 'slump') { Object.assign(p, { lean: 0.38, hipY: 18, legs: [[1.9, 1.15], [1.7, 1.0]], arms: [[1.55, 0.25], [1.3, 0.35]], head: 0.6, eyes: 0.4 }); }
   else if (kind === 'hug') { Object.assign(p, { lean: 0.15, arms: [[1.3, 1.1], [1.1, 1.2]] }); }
   else if (kind === 'sad') { Object.assign(p, { lean: 0.06, hipY: -11, head: 0.5, arms: [[0.06, 0.08], [-0.04, 0.08]], legs: [[0.1, 0.05], [-0.08, 0.05]] }); }
   else if (kind === 'shuffle') {

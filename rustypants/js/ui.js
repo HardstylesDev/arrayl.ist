@@ -228,10 +228,10 @@ function openShop(from, at) {
   for (const w of GUNS) {
     const d = WEAPONS[w], own = !!SAVE.guns[w], held = own && lo.includes(w);
     const pic = document.createElement('div'); pic.appendChild(gunIcon(w, 56));
-    const free = w === 'pistol' || w === 'knife';
+    const free = w === 'pistol' || w === 'knife' || d.story;
     const toggle = () => { if (held) SAVE.loadout = lo.filter(q => q !== w); else if (lo.length >= LOAD_MAX) { SFX.deny(); shopFlash('Your hands are full: stow one first'); return; } else lo.push(w); SFX.swap(); saveGame(); openShop(); };
     const lv = SAVE.gunLv[w] || 0, tune = own ? `<div class="lvl">${Array.from({ length: GUN_LV_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>` + (lv < GUN_LV_MAX ? `<button class="btn tune">🔧 Tune up · ⚙ ${gunLvCost(w, lv)}</button>` : '<em>fully tuned</em>') : '';
-    const c = card(pic, d.name, d.tip, (d.melee ? '<em>melee</em>' : d.mag ? `<em>${d.mag} rounds · ${d.reload}s reload</em>` : '<em>endless belt</em>') + tune, own ? (held ? '🎒 Carrying · Stow' : '🗄 In locker · Carry') : w === 'pistol' ? 'Found in Daisy Downs' : `Buy · ⚙ ${d.cost}`, own ? false : free || (SAVE.gears < d.cost && 'poor'), own ? toggle : () => buy(d.cost, () => { SAVE.guns[w] = true; carry(w); }, d.name, { cat: 'gun', key: w }));
+    const c = card(pic, d.name, d.tip, (d.melee ? '<em>melee</em>' : d.mag ? `<em>${d.mag} rounds · ${d.reload}s reload</em>` : '<em>endless belt</em>') + tune, own ? (held ? '🎒 Carrying · Stow' : '🗄 In locker · Carry') : w === 'pistol' ? 'Found in Daisy Downs' : d.story ? 'Learned in Witchwood' : `Buy · ⚙ ${d.cost}`, own ? false : free || (SAVE.gears < d.cost && 'poor'), own ? toggle : () => buy(d.cost, () => { SAVE.guns[w] = true; carry(w); }, d.name, { cat: 'gun', key: w }));
     if (own) c.classList.add('owned'); if (held) c.classList.add('cur');
     const tb = c.querySelector('.tune'); if (tb) tb.onclick = () => { auInit(); const cost = gunLvCost(w, lv); buy(cost, () => { SAVE.gunLv[w] = lv + 1; }, `${d.name} tune-up ${'★'.repeat(lv + 1)}`, { cat: 'gun', key: w, tune: true }); };
     guns.appendChild(c);

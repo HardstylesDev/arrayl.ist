@@ -83,9 +83,13 @@ const WEAPONS = {
   rpg:     { name: 'Rocket Launcher', key: '-', mag: 3, reload: 2.4, rate: 1.1, speed: 820, dmg: 7, spread: 0, rocket: 140, life: 2.2, cost: 900, recoil: 260,
              tip: 'One rocket, one big bang: everything round where it lands. Aim at your feet for a rocket jump (it will not hurt you).' },
 };
+// Kung Fu: what Cinder teaches Rusty in Witchwood (js/saga2.js gives it to you after that night): quick jabs, and in
+// the air DOWN + attack is the same diving kick Cinder does. story: not for sale.
+WEAPONS.kungfu = { name: 'Kung Fu', key: ']', melee: true, rate: 0.17, reach: 60, arc: 1.6, dmg: 1.4, cost: 0, story: true,
+  tip: 'Cinder’s lessons: quick jabs that knock scrap back, and in the air DOWN + attack for a diving kick.' };
 // Cinder's fire fists (player two in co-op): a quick one-two that never needs a reload. Not in GUNS: nobody sells them.
 WEAPONS.fists = { name: 'Fire Fists', key: null, melee: true, rate: 0.16, reach: 64, arc: 1.8, dmg: 1.2, fire: true };
-const GUNS = ['knife', 'machete', 'sword', 'pistol', 'deagle', 'revolver', 'uzi', 'shotgun', 'laser', 'rifle', 'repeater', 'minigun', 'rpg'];
+const GUNS = ['knife', 'machete', 'sword', 'kungfu', 'pistol', 'deagle', 'revolver', 'uzi', 'shotgun', 'laser', 'rifle', 'repeater', 'minigun', 'rpg'];
 const UPGRADES = {
   oil:    { name: 'Oil Injection', max: 3, cost: [120, 260, 450], tip: 'One more hit before you fall apart. 3 hits to start, up to 6.' },
   spring: { name: 'Hydraulic Springs', max: 2, cost: [150, 330], tip: 'Jump higher, and shake off hard landings faster.' },
@@ -740,7 +744,7 @@ class Sim {
     const gw = WEAPONS[P.gun];
     if (gw && gw.spin) { P.spin = inp.fire ? Math.min(1, (P.spin || 0) + DT / gw.spin) : Math.max(0, (P.spin || 0) - DT * 1.5); if (inp.fire && P.g && Math.abs(P.gs) > 420) P.gs -= sgn(P.gs) * 900 * DT; } else P.spin = 0;
     this.reload(inp.fire);
-    if (P.cinder) this.cinderMoves(inp);
+    if (P.cinder || P.gun === 'kungfu') this.cinderMoves(inp);   // (Cinder's moves, and Rusty's once he has learned them)
     if (inp.fire && P.cool <= 0 && P.gun && !P.dive && !(P.reloadT[P.gun] > 0 && !(P.mag[P.gun] > 0))) this.fire(inp.aim);
     P.ropeCD -= DT; P.ledgeCD -= DT;
     if (tap.grapple && this.up.grapple && !P.rope && !P.mantle) this.fireGrapple(inp.aim);
@@ -1212,7 +1216,7 @@ class Sim {
           if (f.dead || f.boss) continue; const hc = this.hitC(f), d = Math.hypot(hc.x - P.x, hc.y - P.y);
           if (d < 120 + hc.r) this.shoot(f, { dmg: 3, vx: hc.x - P.x, vy: -1, blast: true }, hc.x, hc.y);
         }
-        this.emit('flamestomp', { x: P.x, y: P.y + PH.R });
+        this.emit('flamestomp', { x: P.x, y: P.y + PH.R, fire: !!P.cinder });
       } else { P.vy = Math.max(P.vy, 1350); P.vx *= Math.pow(0.05, DT); P.jumping = false; }
     }
   }

@@ -986,7 +986,18 @@ function drawBot(g, p) {
   g.restore();
   // the near arm, holding the gun if there is one
   const W = p.gun && WEAPONS[p.gun];
-  if (W && W.melee && p.aim !== null && p.aim !== undefined) {
+  if (p.gun === 'kungfu' && p.aim !== null && p.aim !== undefined) {
+    // Kung Fu: a straight jab along the aim (the arm snaps out and back), a guard up by the chin between jabs
+    const sw = p.swing, back = Math.cos(p.aim) < 0 ? -1 : 1;
+    if (sw !== null && sw !== undefined) {
+      const k = Math.sin(clamp(sw, 0, 1) * Math.PI), h = arm([Math.PI / 2 - p.aim, (1 - k) * 1.7 * back], false);
+      if (k > 0.5) { g.save(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; for (const o of [-5, 0, 5]) { g.beginPath(); g.moveTo(h[0] - Math.cos(p.aim) * 18 + o * Math.sin(p.aim), h[1] - Math.sin(p.aim) * 18 - o * Math.cos(p.aim)); g.lineTo(h[0] - Math.cos(p.aim) * 6 + o * Math.sin(p.aim), h[1] - Math.sin(p.aim) * 6 - o * Math.cos(p.aim)); g.stroke(); } g.restore(); }
+      g.save(); g.translate(h[0], h[1]); g.rotate(p.aim); drawGun(g, 'kungfu', false); g.restore();
+    } else {
+      const h = arm([Math.PI / 2 - (back > 0 ? 0.15 : Math.PI - 0.15), 1.35 * back], false);   // (fist out in front of the chest)
+      g.save(); g.translate(h[0], h[1]); drawGun(g, 'kungfu', false); g.restore();
+    }
+  } else if (W && W.melee && p.aim !== null && p.aim !== undefined) {
     const sw = p.swing;
     if (sw !== null && sw !== undefined) {
       // a swing whips the blade from high behind you, through the aim, and on down (eased: fast, then settling),
@@ -1419,6 +1430,11 @@ function drawGun(g, w, flash) {
     g.fillStyle = '#2a2632'; g.fillRect(2, 4, 5, 9); g.strokeRect(2, 4, 5, 9); g.fillRect(12, 4, 4, 7); g.strokeRect(12, 4, 4, 7);
     g.fillStyle = '#c8302a'; g.beginPath(); g.moveTo(37, -4); g.quadraticCurveTo(46, 0, 37, 4); g.closePath(); g.fill(); g.stroke();
     if (flash) { g.fillStyle = 'rgba(255,200,120,.8)'; g.beginPath(); g.arc(-18, 0, 9, 0, TAU); g.fill(); }
+  } else if (w === 'kungfu') {
+    // a fist, its knuckles wrapped in tape (Cinder's way)
+    g.fillStyle = '#e8e0d4'; g.beginPath(); g.arc(2, 0, 6.5, 0, TAU); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(28,18,38,.55)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-3, -2.5); g.lineTo(7, -2.5); g.moveTo(-3, 1.5); g.lineTo(7, 1.5); g.stroke(); g.strokeStyle = INK; g.lineWidth = 2;
+    g.fillStyle = '#c8302a'; g.fillRect(-4, -4, 3, 8);
   } else if (w === 'revolver') {
     // a long barrel over a fat cylinder; while it reloads the cylinder swings out to the side
     const P = G.sim && G.sim.P, rl = P && P.reloadT && P.reloadT.revolver > 0 && P.gun === 'revolver';

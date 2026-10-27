@@ -85,7 +85,7 @@ STORIES.ch13 = () => {
       const nx = t < 3 ? ease(400, -60, 0.4, 3, t) : t < hug ? -60 : -120;
       nutsy(nx, t < 3 ? -Math.abs(Math.sin(t * 8)) * 10 : 0, { face: -1 });
       if (t < 4 && Math.random() < 0.4) puff(nx + rand(-10, 10), -30, { vx: rand(-30, 30), vy: 60, g: 600, life: 0.5, r: 2, col: '#9ad6f0' });
-      rusty(-220, 0, t < T(1) ? 'sad' : t > hug && t < T(6) ? 'hug' : t > wake && t < wake + 1.4 ? 'shock' : 'stand', { face: 1 });
+      rusty(-220, 0, t < T(1) ? 'slump' : t > hug && t < T(6) ? 'hug' : t > wake && t < wake + 1.4 ? 'shock' : 'stand', { face: 1 });
       emote('nutsy', 'heart', hug, T(6)); emote('rusty', 'heart', hug + 0.3, T(6));
       if (once('rumble', wake)) { SFX.slam(0.6); STORY.shake = 8; }
       stWater(t);
@@ -304,7 +304,7 @@ STORIES.finale2 = () => {
       if (once('open', open)) { SFX.slam(1); STORY.shake = 12; }
       // the crowd runs for it
       const flee = t > T(4) - 0.6;
-      for (let i = 0; i < 7; i++) { const x0 = -900 + i * 60, x = flee ? ease(x0, x0 - 900, T(4) - 0.6, T(4) + 2 + i * 0.1, t) : x0; oldbot(x, 0, { rot: flee ? Math.sin(t * 20 + i) * 0.15 : 0 }); }
+      for (let i = 0; i < 7; i++) { const x0 = -900 + i * 60, x = flee ? runOff(x0, T(4) - 0.6 + i * 0.05, t, -1, 520) : x0; oldbot(x, 0, { rot: flee ? Math.sin(t * 20 + i) * 0.15 : 0 }); }
       // Cinder holds the Furnace's door up with both fists on fire; Rusty pulls him clear before it slams
       if (t > hold) {
         const cx = t < pull ? 160 : ease(160, -120, pull, pull + 0.5, t);
@@ -312,7 +312,7 @@ STORIES.finale2 = () => {
         cinder(cx, 0, { stance: t < pull ? 'dive' : 'stand', face: 1, flame: t < pull ? 1.5 : 0.6, rot: t > pull && t < pull + 0.5 ? -0.4 : 0 });
       }
       if (once('slam', slam)) { SFX.slam(1); STORY.shake = 14; }
-      nutsy(t < T(4) ? -60 : ease(-60, -500, T(4), T(4) + 1.2, t), 0, { face: t < T(4) ? 1 : -1 });
+      nutsy(t < T(4) ? -60 : runOff(-60, T(4), t, -1, 600), 0, { face: t < T(4) ? 1 : -1 });
       rusty(t < T(9) ? -220 : ease(-220, -40, T(9), T(9) + 0.6, t), 0, t > pull - 0.2 && t < pull + 0.6 ? 'hug' : t > T(6) && t < T(7) ? 'shock' : 'stand', { face: 1 });
       if (t > T(12)) { if (once('whistle', T(12) + 0.4)) { tone(880, 0.5, 'triangle', 0.08, 1, 0); tone(1100, 0.5, 'triangle', 0.06, 1, 0.05); } }
       emote('cinder', 'dots', T(10), T(11));
@@ -418,22 +418,22 @@ STORIES.ending3 = () => {
   ]);
   const T = i => L[i][0], run = L.end;
   return { theme: 'meadow', len: run + 7, title: [run + 1.6, 'THE END', 'Everybody is a little rusty underneath.', 'THANKS FOR PLAYING RUSTY PANTS'], lines: L,
-    cam: [[0, 0, -300, 0.72], [3.4, 0, -80, 0.95], [T(0), -420, -80, 1.3], [T(1), 420, -120, 1.1], [T(2), 160, -70, 1.4], [T(3), -160, -70, 1.45], [T(4), -60, -80, 1.25], [T(5), -260, -50, 1.45], [run, -240, -60, 1.3], [run + 4, 300, -100, 0.9]],
+    cam: [[0, 0, -300, 0.72], [3.4, 0, -80, 0.95], [T(0), -420, -80, 1.3], [T(1), 880, -150, 1], [T(2), 160, -70, 1.4], [T(3), -160, -70, 1.45], [T(4), -60, -80, 1.25], [T(5), -260, -50, 1.45], [run, -240, -60, 1.3], [run + 4, 300, -100, 0.9]],
     over(t) { cineBlack(1 - t / 2); cineCaption('Rusty Town. Some time later.', ramp(t, 0.6, 1.1, 3, 3.5)); },
     draw(t) {
       camKeys(this.cam, t);
       house(-640, 0); mkStall(-380);
       ctx.save(); ctx.translate(-380, -330); ctx.rotate(0.04); ctx.fillStyle = '#c8f0c0'; ctx.strokeStyle = INK; ctx.lineWidth = 4; roundRect(ctx, -150, -22, 300, 44, 8); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#2a6a2a'; ctx.font = '400 21px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('UNDER OLD MANAGEMENT', 0, 8); ctx.textAlign = 'left'; ctx.restore();
       penny(-360, 0, { face: 1 });
-      stTent(620, t); bossProp2('ring', 620, 0, { st: 'idle', dy: -116, clipY: -60, who: 'rex' });
+      stTent(980, t); bossProp2('ring', 980, 0, { st: 'idle', dy: -116, clipY: -60, who: 'rex' });
       oldbot(140, 0, {}); STORY.pos.gilt = { x: 140, y: -120 };
       ctx.save(); ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(200, -30, 34, 10, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
       gramps(0, 0, { face: 1 });
       cinder(-140, 0, { stance: 'stand', face: 1, flame: 0.4 });
-      bossProp('ceo', 340, 0, { cy: -230 + Math.sin(t * 2) * 8, who: 'chrome' });
+      bossProp('ceo', 420, 0, { cy: -250 + Math.sin(t * 2) * 8, who: 'chrome' });
       const go = t > run + 0.4;
-      nutsy(go ? ease(-200, 1200, run + 0.4, run + 3.4, t) : -200, go ? -Math.abs(Math.sin(t * 9)) * 20 : 0, { face: 1 });
-      rusty(go ? ease(-280, 1200, run + 0.6, run + 3.6, t) : -280, 0, go ? 'run' : t > T(6) && t < T(7) ? 'sleep' : t > T(7) && t < T(8) ? 'shock' : 'stand', { face: 1 });
+      nutsy(go ? runOff(-200, run + 0.4, t, 1) : -200, go ? -Math.abs(Math.sin(t * 9)) * 20 : 0, { face: 1 });
+      rusty(go ? runOff(-280, run + 0.6, t, 1) : -280, 0, go ? 'run' : t > T(6) && t < T(7) ? 'sleep' : t > T(7) && t < T(8) ? 'shock' : 'stand', { face: 1 });
       emote('rusty', 'zzz', T(6), T(7)); emote('nutsy', 'heart', run - 0.4, run + 1);
       if (once('win', run + 1.6)) SFX.win();
       if (t > run + 1.6 && Math.random() < 0.3) puff(rand(-800, 800), -600, { vx: rand(-40, 40), vy: rand(60, 140), g: 30, life: 4, r: 5, k: 'leaf', rot: rand(0, 6), vr: rand(-6, 6), col: ['#ff4f5f', '#ffd23f', '#49a6ff', '#5cc84c'][(Math.random() * 4) | 0] });

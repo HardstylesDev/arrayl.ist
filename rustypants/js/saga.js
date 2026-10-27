@@ -27,6 +27,8 @@ function seq(t0, list) {
   for (const [who, text, gap] of list) { out.push([t, who, text]); t += text.length / 42 + 1.3 + (gap || 0); }
   out.end = t; return out;
 }
+// someone leaving: from x0 at t0 they speed up for a moment, then keep going (never stopping at the edge of the shot)
+const runOff = (x0, t0, t, dir, sp) => { const d = Math.max(0, t - t0); return x0 + dir * (sp || 650) * (d < 0.3 ? d * d / 0.6 : d - 0.15); };
 // the camera through a list of keys [[t, x, y, zoom]], eased between them
 function camKeys(keys, t) {
   let a = keys[0], b = keys[keys.length - 1];
@@ -223,10 +225,10 @@ STORIES.intro = () => {
       if (t > T(10) - 0.8) gramps(ease(-760, -330, T(10) - 0.8, T(10) + 0.2, t), 0, { walk: t < T(10) + 0.2, face: 1 });
       const sad = t > T(6) && t < T(7) + 0.6;
       if (t < wake) rusty(-200, 0, 'sleep', { face: 1 });
-      else if (t < T(9)) rusty(-200, 0, sad ? 'sad' : t < T(2) ? 'crouch' : 'stand', { face: t > T(3) && !sad ? 1 : 1 });
+      else if (t < T(9)) rusty(-200, 0, sad ? 'sad' : t < T(2) ? 'sit' : 'stand', { face: t > T(3) && !sad ? 1 : 1 });
       else if (t < T(9) + 1) rusty(-200, 0, 'shock', { face: 1 });
       else if (t < run) rusty(-200, 0, t > T(11) && t < T(12) ? 'sad' : 'stand', { face: t < T(10) ? 1 : -1 });
-      else rusty(ease(-200, 1100, run, run + 3, t), 0, 'run', { face: 1 });
+      else rusty(runOff(-200, run, t, 1), 0, 'run', { face: 1 });
       emote('rusty', 'zzz', 0.2, wake); emote('nutsy', '!', grab - 1.6, grab); emote('rusty', '!', T(9) - 0.2, T(9) + 1);
       if (once('wake', wake)) SFX.wake();
     } };
@@ -247,7 +249,7 @@ STORIES.out1 = () => {
     draw(t) {
       camKeys(this.cam, t);
       bossProp('mower', 280, 0, { st: 'dazed', face: -1 }); if (Math.random() < 0.3) steam(280, -130, 1, 0, -60);
-      rustyB(ease(-300, 80, 1.2, 2.4, t), 0, t < 2.4 && t > 1.2 ? 'run' : t > T(5) && t < T(6) ? 'stand' : t > T(1) && t < T(2) ? 'crouch' : 'stand', { face: t > T(3) ? -1 : 1 });
+      rustyB(ease(-300, 80, 1.2, 2.4, t), 0, t < 2.4 && t > 1.2 ? 'run' : t > T(5) && t < T(6) ? 'stand' : t > T(1) && t < T(2) ? 'kneel' : 'stand', { face: t > T(3) ? -1 : 1 });
       if (t > T(2) - 1.2) gramps(ease(-800, -160, T(2) - 1.2, T(2) - 0.2, t), 0, { walk: t < T(2) - 0.2, face: t > T(4) + 1 && t < T(6) ? -1 : 1 });
       emote('rusty', '?', T(5), T(6)); emote('gramps', 'dots', T(4) + 0.6, T(5) + 0.6);
     } };
@@ -304,7 +306,7 @@ STORIES.cinder1 = () => {
       // three goons close in; Cinder drops out of the sky in a ball of fire and sends two flying, the third runs
       const g1 = t < hit1 ? { x: -300, y: 0, r: 0 } : hop({ x: -300, y: 0 }, { x: -1100, y: -200 }, 260, hit1, hit1 + 1, t);
       const g2 = t < hit2 ? { x: 300, y: 0, r: 0 } : hop({ x: 300, y: 0 }, { x: 1200, y: -260 }, 300, hit2, hit2 + 1, t);
-      const g3x = t < flee ? 420 : ease(420, 1400, flee, flee + 1.6, t);
+      const g3x = t < flee ? 420 : runOff(420, flee, t, 1, 700);
       trooperProp(ease(-700, g1.x, 0, 1, t), g1.y, { face: 1, aim: 0, rot: 0, flash: t > hit1 && t < hit1 + 0.1 ? 1 : 0 });
       trooperProp(ease(700, g2.x, 0, 1, t), g2.y, { face: -1, flash: t > hit2 && t < hit2 + 0.1 ? 1 : 0 });
       trooperProp(t < flee ? ease(900, 420, 0, 1.2, t) : g3x, 0, { face: t < flee ? -1 : 1, arm: 'shield', walk: t > flee ? t * 400 : 0, aw: t > flee ? 0.5 : 1.2 });
@@ -317,7 +319,7 @@ STORIES.cinder1 = () => {
       if (once('h1', hit1)) { SFX.punch(); STORY.shake = 6; sparks(-300, -60, 10, Math.PI, 1.2, 400, '#ffd23f'); }
       if (once('h2', hit2)) { SFX.punch(); STORY.shake = 6; sparks(300, -60, 10, 0, 1.2, 400, '#ffd23f'); }
       if (once('bump', bump)) { SFX.flamejump(); sparks(-90, -110, 14, -Math.PI / 2, 3, 300, '#ff8a2e'); }
-      rusty(-90, 0, t < drop ? 'crouch' : t < flee + 0.4 ? 'shock' : t > bump - 0.2 && t < bump + 0.8 ? 'cheer' : 'stand', { face: 1 });
+      rusty(-90, 0, t < drop ? 'kneel' : t < flee + 0.4 ? 'shock' : t > bump - 0.2 && t < bump + 0.8 ? 'cheer' : 'stand', { face: 1 });
       emote('rusty', '!', drop, drop + 1.2); emote('goon', '!', flee - 0.2, flee + 1);
     } };
 };
@@ -340,8 +342,8 @@ STORIES.out2 = () => {
       drone(cx - 60, cy - 150); drone(cx + 60, cy - 150);
       ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - 60, cy - 130); ctx.lineTo(cx, cy - 120); ctx.lineTo(cx + 60, cy - 130); ctx.stroke();
       nutsy(cx, cy - 4, { face: -1 }); cage(cx, cy, false);
-      rustyB(t < T(2) + 1.4 ? -280 : ease(-280, 1000, T(2) + 1.4, T(2) + 4, t), 0, t < T(2) + 1.4 ? (t > T(1) ? 'shock' : 'stand') : 'run', { face: 1 });
-      cinder(t < T(4) + 0.8 ? -420 : ease(-420, 1000, T(4) + 0.8, T(4) + 3.6, t), 0, { run: t > T(4) + 0.8, stance: 'guard', face: 1 });
+      rustyB(t < T(2) + 1.4 ? -280 : runOff(-280, T(2) + 1.4, t, 1), 0, t < T(2) + 1.4 ? (t > T(1) ? 'shock' : 'stand') : 'run', { face: 1 });
+      cinder(t < T(4) + 0.8 ? -420 : runOff(-420, T(4) + 0.8, t, 1), 0, { run: t > T(4) + 0.8, stance: 'guard', face: 1 });
       emote('nutsy', '!', T(1), T(2)); emote('nutsy', '?', T(5), T(5) + 1.6);
     } };
 };
@@ -390,7 +392,7 @@ STORIES.camp1 = () => {
       camKeys(this.cam, t);
       roofScene(t);
       campfire(0, 0, t);
-      rustyB(-140, 0, t > T(6) && t < T(8) ? 'sad' : t > T(9) && t < T(10) ? 'cheer' : 'crouch', { face: 1 });
+      rustyB(-140, 0, t > T(6) && t < T(8) ? 'slump' : t > T(9) && t < T(10) ? 'cheer' : 'sit', { face: 1 });
       const glance = t > beep && t < T(12) + 1;
       cinder(150, 0, { stance: t > T(1) && t < T(4) ? 'sad' : glance ? 'arms' : 'knee', face: glance && t < T(11) ? 1 : -1, flame: 0.35, look: glance ? 0.2 : 0 });
       if (glance && Math.sin(t * 10) > 0) { ctx.fillStyle = '#ff3a3a'; ctx.beginPath(); ctx.arc(150 + 14, -40, 3, 0, TAU); ctx.fill(); }
@@ -495,7 +497,7 @@ STORIES.ch5 = () => {
       house(-320, 0);
       // the two of them on the roof, legs dangling; Nutsy hops down at the end
       const jump = hop({ x: -250, y: -175 }, { x: -120, y: 0 }, 60, T(9) + 1, T(9) + 1.6, t);
-      rustyB(-380, -168, t > T(3) && t < T(6) + 0.8 ? 'sad' : 'crouch', { face: 1 });
+      rustyB(-380, -168, t > T(3) && t < T(6) + 0.8 ? 'slump' : 'sit', { face: 1 });
       if (t < T(9) + 1) nutsy(-250, -175, { face: t > T(0) && t < T(6) ? -1 : 1 }); else nutsy(jump.x, jump.y, { face: 1 });
       if (t > T(6) - 1) gramps(ease(-900, -560, T(6) - 1, T(6), t), 0, { walk: t < T(6), face: 1 });
       if (t > T(7) - 1.4) bossProp('ceo', -10, 0, { cy: ease(-800, -260, T(7) - 1.4, T(7), t) + Math.sin(t * 2) * 8, who: 'chrome' });
@@ -667,7 +669,7 @@ STORIES.finale = () => {
       // after: snow, the empty hall, the three of them
       stationHall(t, true);
       if (Math.random() < 0.5) puff(rand(-900, 900), -620, { vx: rand(-30, 30), vy: 120, life: 4, r: 3, col: '#ffffff', drag: 0 });
-      rustyB(-140, 0, 'crouch', { face: 1 });
+      rustyB(-140, 0, 'kneel', { face: 1 });
       nutsy(-280, 0, { face: 1 });
       cinder(40, 0, { stance: t > TC(2) ? 'stand' : 'arms', face: -1, flame: 0.3 });
       if (t > TC(2) + 1.4 && Math.sin(t * 10) > 0) { ctx.fillStyle = '#ff3a3a'; ctx.beginPath(); ctx.arc(40 - 14, -40, 3, 0, TAU); ctx.fill(); }

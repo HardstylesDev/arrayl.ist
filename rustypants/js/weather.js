@@ -236,12 +236,17 @@ STORIES.sleep = () => {
       cineBlack(ramp(t, wake + 2.2, wake + 3.2, 99, 100));
     },
     draw(t) {
-      stageCam(40, -40, 1.15);
-      drawTent({ x: -60, y: 0, openT: 1, near: true }, t);
-      if (t < L.end + 0.4) rusty(ease(-420, -140, 0, 1.4, t), 0, t < 1.4 ? 'run' : 'crouch', { face: 1 });
-      else if (t > wake) rusty(ease(-80, -260, wake, wake + 1, t), 0, 'cheer', { face: -1 });
-      if (company) nutsy(t < wake ? -260 : ease(-260, -360, wake, wake + 1, t), 0, { face: 1 });
-      if (cin && t > 0.4) cinder(260, 0, { stance: 'knee', face: -1, flame: 0.3 });
+      stageCam(60, -80, 1);
+      // (the cast is drawn half as big again as in the game, so the tent is too; the door is at x = -16)
+      const door = -16, inside = L.end + 0.3, inN = L.end - 0.2;
+      // walking up and in (drawn before the tent, so it swallows them), then out again in the morning (in front)
+      if (t < inside) rusty(t < 1.4 ? ease(-520, -200, 0, 1.4, t) : t < L.end - 0.6 ? -200 : ease(-200, door, L.end - 0.6, inside, t), 0, t < 1.4 || t > L.end - 0.6 ? 'run' : 'stand', { face: 1 });
+      if (company && t < inN) nutsy(t < L.end - 1 ? -330 : ease(-330, door, L.end - 1, inN, t), 0, { face: 1 });
+      ctx.save(); ctx.scale(1.6, 1.6); drawTent({ x: -10, y: 0, openT: t > L.end - 1.2 && t < inside + 0.6 || t > wake - 0.4 ? 1 : 0.2, near: false }, t); ctx.restore();
+      if (t > wake) rusty(ease(door, -280, wake, wake + 1.2, t), 0, t < wake + 1.2 ? 'run' : 'cheer', { face: -1 });
+      if (company && t > wake + 0.3) nutsy(ease(door, -420, wake + 0.3, wake + 1.4, t), 0, { face: -1 });
+      if (cin && t > 0.4) cinder(470, 0, { stance: 'knee', face: -1, flame: 0.3 });
+      if (t > inside && t < wake) { STORY.pos.rusty = { x: door - 10, y: -260 }; }
       emote('rusty', 'zzz', L.end - 0.5, wake);
       if (once('yawn', wake)) SFX.wake();
       if (N.w !== 'clear' && t > wake && Math.random() < (N.w === 'storm' ? 0.9 : 0.6)) puff(rand(-700, 700), -700, { vx: -60, vy: 1100, life: 0.8, r: 1.4, col: '#b8ccff', drag: 0 });
