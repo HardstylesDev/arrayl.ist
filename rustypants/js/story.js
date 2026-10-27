@@ -4,8 +4,9 @@
    draw() places the cast with ease()/hop() over time, in world pixels with the ground at y = 0.
    Space, Enter, a click or a tap finishes the line being typed, or jumps to the next; Skip (or Esc) ends it.
 
-   Act one of the story (chapters 1-6) has been rewritten in js/saga.js, which replaces those scenes and adds new ones
-   (Cinder, Chairman Gilt, Penny's betrayal); the scenes below for chapters 7 on are the old story, still to be redone.
+   The story has been rewritten: act one (chapters 1-6) in js/saga.js, act two (7-12) in js/saga2.js and act three
+   (13-18, and the end) in js/saga3.js. Those replace the scenes below of the same names; the old story's scenes here
+   are only kept for the engine, the cast, the props and the shop's buying scenes.
    The old story: Chrome Dome, CEO of Megacorp, is "upgrading" Green Valley, which means recycling every scrap robot in it.
    His drone snatches Nutsy, Rusty's squirrel-bot best friend. Rusty chases the trail through the Scrapyard and the
    factory to the top floor of Megacorp Labs, beating a boss at the end of each chapter. Gramps runs the shop.

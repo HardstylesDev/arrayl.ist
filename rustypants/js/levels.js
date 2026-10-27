@@ -352,6 +352,7 @@ function rideRun(b, kind, track, o) {
   b.flat(300);
   return b;
 }
+RustyPants.pieces.rideRun = rideRun;   // (the story's last train chase uses it: js/saga3.js)
 // an optional climb to a golden cog (three hide in every map)
 function cogPerch(b, i, rnd) { b.flat(120); const n = 3 + ((rnd() * 2) | 0); for (let k = 0; k < n; k++) b.platform(60 + (k % 2) * 200, -(k + 1) * 125, 130); b.items.push({ k: 'cog', ci: i, x: b.x + 60 + ((n - 1) % 2) * 200 + 65, y: b.y - n * 125 - 60 }); b.flat(460); return b; }
 // a key up a short girder stair, for a locked door storeys further on
